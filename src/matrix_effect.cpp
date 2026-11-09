@@ -1,6 +1,10 @@
 #include "matrix_effect.h"
 #include <thread>
 #include <cmath>
+#include <random>
+#include <chrono>
+#include <vector>
+#include <string>
 
 // ─── Character set (digits, katakana-ish, letters) ────────────────────────
 static const char kChars[] =
