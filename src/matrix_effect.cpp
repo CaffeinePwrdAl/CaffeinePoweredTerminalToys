@@ -71,6 +71,7 @@ void MatrixEffect::initStreams() {
         streams_[i].ch         = randomChar();
         streams_[i].baseColour = activeColour_;
         streams_[i].shade      = static_cast<int>(rng_() % 5);
+        streams_[i].active     = true;
     }
 }
 
@@ -80,24 +81,42 @@ void MatrixEffect::updateStreams() {
     for (int col = 0; col < static_cast<int>(streams_.size()); ++col) {
         auto& s = streams_[col];
 
-        double frac = std::fmod(s.speed, 1.0);
-        if (frac >= 1.0 || (rng_() % 1000) < static_cast<int>(frac * 1000)) {
-            s.headRow++;
-            if (s.headRow >= r) {
-                // Wrap: re-enter from above, pick up current colour & shade
+        if (!s.active) {
+            // Stream is dying: check if the entire trail has faded out
+            bool allDead = true;
+            for (int row = 0; row < r; ++row) {
+                if (grid_[row][col].age >= 0) {
+                    allDead = false;
+                    break;
+                }
+            }
+            if (allDead) {
+                // Re-enter from above with current colour & shade
+                s.active     = true;
                 s.headRow    = -s.trailLen;
                 s.baseColour = activeColour_;
                 s.shade      = static_cast<int>(rng_() % 5);
             }
+        } else {
+            // Advance head with probability = speed (fractional)
+            double frac = std::fmod(s.speed, 1.0);
+            if (frac >= 1.0 || (rng_() % 1000) < static_cast<int>(frac * 1000)) {
+                s.headRow++;
+                if (s.headRow >= r) {
+                    // Stream has run out: let the trail fade, then re-enter
+                    s.active = false;
+                }
 
-            if (s.headRow >= 0 && s.headRow < r) {
-                grid_[s.headRow][col] = {' ', -1, kBackground};
-                grid_[s.headRow][col].c      = randomChar();
-                grid_[s.headRow][col].age    = 0;
-                grid_[s.headRow][col].colour = s.baseColour;
+                if (s.active && s.headRow >= 0 && s.headRow < r) {
+                    grid_[s.headRow][col] = {' ', -1, kBackground};
+                    grid_[s.headRow][col].c      = randomChar();
+                    grid_[s.headRow][col].age    = 0;
+                    grid_[s.headRow][col].colour = s.baseColour;
+                }
             }
         }
 
+        // Age all cells in this column
         for (int row = 0; row < r; ++row) {
             auto& cell = grid_[row][col];
             if (cell.age >= 0) {

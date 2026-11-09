@@ -24,6 +24,7 @@ private:
         char   ch         = '0';
         Colour baseColour{};
         int    shade      = 2;   // 0=dim … 4=bright
+        bool   active     = true;
     };
 
     ITerminal&              term_;
