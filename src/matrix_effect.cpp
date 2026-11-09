@@ -244,9 +244,7 @@ void MatrixEffect::initStreams() {
         }
     }
 
-    // Reset cursor tracking
-    curRow_ = 0;
-    curCol_ = 0;
+    // Reset colour tracking
     colourSet_ = false;
 }
 
@@ -290,9 +288,7 @@ void MatrixEffect::resetStreams() {
         }
     }
 
-    // Reset cursor tracking
-    curRow_ = 0;
-    curCol_ = 0;
+    // Reset colour tracking
     colourSet_ = false;
 }
 
@@ -388,8 +384,8 @@ void MatrixEffect::render() {
                     cellColour = kWhite;
                 } else {
                     // t goes from 1.0 (age 1, full brightness) to 0.0 (age trailLen, fully faded)
-                    float t = 1.0 - static_cast<float>(cell.age - 1) / static_cast<float>(s.trailLen);
-                    if (t < 0.0) t = 0.0;
+                    float t = 1.0f - static_cast<float>(cell.age - 1) / static_cast<float>(s.trailLen);
+                    if (t < 0.0f) t = 0.0f;
 
                     // Interpolate from base colour (at shade scale) toward background
                     cellColour.r = static_cast<uint8_t>(kBackground.r + (s.baseColour.r * scale - kBackground.r) * t);
@@ -409,12 +405,8 @@ void MatrixEffect::render() {
                 continue;
             }
 
-            // Position cursor only when it isn't already at this cell
-            if (curRow_ != row || curCol_ != col) {
-                term_.moveCursor(row, col);
-                curRow_ = row;
-                curCol_ = col;
-            }
+            // Always position cursor before writing – prevents desync and wrap-around
+            term_.moveCursor(row, col);
 
             // Emit colour escape only when it changes
             if (!colourSet_ || qr != lastColour_.r || qg != lastColour_.g || qb != lastColour_.b) {
@@ -424,7 +416,6 @@ void MatrixEffect::render() {
             }
 
             term_.writeCharRaw(ch);
-            curCol_++;
 
             // Update previous-frame buffer
             prevGrid_[row][col] = {ch, qr, qg, qb};
