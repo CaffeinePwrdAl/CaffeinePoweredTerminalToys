@@ -229,6 +229,52 @@ void MatrixEffect::initStreams() {
     colourSet_ = false;
 }
 
+void MatrixEffect::resetStreams() {
+    const int r = term_.rows();
+    const int c = term_.cols();
+
+    std::uniform_int_distribution<int> offsetDist(1, cfg_.initialOffsetMax);
+
+    for (int i = 0; i < c; ++i) {
+        streams_[i].headRow = -offsetDist(rng_);
+        streams_[i].shade    = static_cast<int>(rng_() % 5);
+        streams_[i].active   = true;
+
+        // Sisters mode: re-apply green probability using current sine wave
+        if (cfg_.sistersMode) {
+            double elapsedSec = std::chrono::duration<double>(
+                std::chrono::steady_clock::now() - lastSistersChange_).count();
+            double greenProb = kGreenProbMid + kGreenProbAmp * std::sin(
+                2.0 * kPi * elapsedSec / kGreenCycleSec);
+
+            if ((rng_() % 1000) < static_cast<int>(greenProb * 1000)) {
+                streams_[i].baseColour = kGreen;
+            } else {
+                streams_[i].baseColour = columnColours_[i];
+            }
+        }
+    }
+
+    // Clear the grid
+    for (int row = 0; row < r; ++row) {
+        for (int col = 0; col < c; ++col) {
+            grid_[row][col] = {' ', -1, kBackground};
+        }
+    }
+
+    // Reset prevGrid_ so everything gets written on next frame
+    for (int row = 0; row < r; ++row) {
+        for (int col = 0; col < c; ++col) {
+            prevGrid_[row][col] = {' ', kBackground.r, kBackground.g, kBackground.b};
+        }
+    }
+
+    // Reset cursor tracking
+    curRow_ = 0;
+    curCol_ = 0;
+    colourSet_ = false;
+}
+
 void MatrixEffect::updateStreams() {
     const int r = term_.rows();
 
@@ -387,13 +433,16 @@ void MatrixEffect::run() {
         if (kr.pressed) {
             if (kr.key == 0x1B) {
                 break;
+            } else if (kr.key == ' ') {
+                resetStreams();
+            } else {
+                static const Colour palette[] = {
+                    kGreen, kCyan, kYellow, kMagenta, kRed, kBlue
+                };
+                static int idx = 0;
+                idx = (idx + 1) % 6;
+                activeColour_ = palette[idx];
             }
-            static const Colour palette[] = {
-                kGreen, kCyan, kYellow, kMagenta, kRed, kBlue
-            };
-            static int idx = 0;
-            idx = (idx + 1) % 6;
-            activeColour_ = palette[idx];
         }
 
         updateStreams();

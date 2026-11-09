@@ -64,6 +64,7 @@ private:
 
     void showIntro();
     void initStreams();
+    void resetStreams();
     void updateStreams();
     void render();
     char randomChar();
