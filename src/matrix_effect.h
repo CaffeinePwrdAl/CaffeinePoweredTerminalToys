@@ -9,6 +9,7 @@ class MatrixEffect {
 public:
     explicit MatrixEffect(ITerminal& term);
     void run();
+    void runPerf();
 
 private:
     struct Cell {

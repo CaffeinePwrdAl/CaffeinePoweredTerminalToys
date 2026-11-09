@@ -5,6 +5,7 @@
 #include <chrono>
 #include <vector>
 #include <string>
+#include <fstream>
 
 // ─── Character set ────────────────────────────────────────────────────────
 static const char kChars[] =
@@ -283,4 +284,41 @@ void MatrixEffect::run() {
             std::this_thread::sleep_for(kFrameDuration - elapsed);
         frameStart = now;
     }
+}
+
+void MatrixEffect::runPerf() {
+    const int r = term_.rows();
+    const int c = term_.cols();
+    grid_.assign(r, std::vector<Cell>(c));
+
+    initStreams();
+    term_.clear();
+    term_.hideCursor();
+
+    constexpr auto kDuration = std::chrono::seconds(10);
+    auto start = std::chrono::high_resolution_clock::now();
+    int frames = 0;
+
+    while (true) {
+        updateStreams();
+        render();
+        frames++;
+
+        auto now = std::chrono::high_resolution_clock::now();
+        if (now - start >= kDuration)
+            break;
+    }
+
+    double elapsedSec = std::chrono::duration<double>(
+        std::chrono::high_resolution_clock::now() - start).count();
+    double fps = static_cast<double>(frames) / elapsedSec;
+
+    // Write result to file
+    std::ofstream out("perf_results.txt");
+    out << "Frames: " << frames << "\n";
+    out << "Elapsed: " << elapsedSec << "s\n";
+    out << "FPS: " << fps << "\n";
+    out.close();
+
+    term_.showCursor();
 }
