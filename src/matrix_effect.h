@@ -51,9 +51,9 @@ private:
     std::mt19937            rng_;
     Colour                  activeColour_{0, 200, 0};
 
-    // Sisters mode: periodically cycling colour for new trails
-    Colour sistersColour_{0, 200, 0};
+    // Sisters mode: sine-wave cycling green probability
     std::chrono::steady_clock::time_point lastSistersChange_{};
+    std::vector<Colour>     columnColours_;
 
     // Diff-based rendering state
     std::vector<std::vector<PrevCell>> prevGrid_;

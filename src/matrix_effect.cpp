@@ -56,6 +56,14 @@ static const Colour kTrianglePalette[] = {
     kLightBlue
 };
 
+// ─── Sine-wave green probability parameters ───────────────────────────────
+static constexpr double kGreenProbMin   = 0.10;
+static constexpr double kGreenProbMax   = 0.60;
+static constexpr double kGreenProbMid   = (kGreenProbMin + kGreenProbMax) / 2.0;
+static constexpr double kGreenProbAmp   = (kGreenProbMax - kGreenProbMin) / 2.0;
+static constexpr double kGreenCycleSec  = 3.0;
+static constexpr double kPi             = 3.14159265358979323846;
+
 MatrixEffect::MatrixEffect(ITerminal& term, const Config& cfg)
     : term_(term), cfg_(cfg), rng_(std::random_device{}())
 {
@@ -145,6 +153,7 @@ void MatrixEffect::initStreams() {
     const int r = term_.rows();
     const int c = term_.cols();
     streams_.resize(c);
+    columnColours_.resize(c);
 
     std::uniform_int_distribution<int> trailDist(cfg_.trailLenMin, cfg_.trailLenMax);
     std::uniform_real_distribution<double> speedDist(cfg_.speedMin, cfg_.speedMax);
@@ -158,6 +167,12 @@ void MatrixEffect::initStreams() {
 
     std::uniform_int_distribution<int> triDist(0, 2);
 
+    // Record start time for sine-wave cycling
+    lastSistersChange_ = std::chrono::steady_clock::now();
+
+    // Compute initial green probability (t=0 → sin(0)=0 → midpoint)
+    double initGreenProb = kGreenProbMid;
+
     for (int i = 0; i < c; ++i) {
         streams_[i].headRow    = -offsetDist(rng_);
         streams_[i].speed      = speedDist(rng_);
@@ -167,14 +182,11 @@ void MatrixEffect::initStreams() {
         streams_[i].active     = true;
 
         if (cfg_.sistersMode) {
-            // 50% chance of plain green matrix code
-            if ((rng_() % 1000) < 500) {
-                streams_[i].baseColour = kGreen;
-            } else if (i >= triangleStart && i < triangleEnd) {
-                // Centre columns: random triangle colour
-                streams_[i].baseColour = kTrianglePalette[triDist(rng_)];
+            // Determine the column's "true" pride flag colour
+            Colour trueColour;
+            if (i >= triangleStart && i < triangleEnd) {
+                trueColour = kTrianglePalette[triDist(rng_)];
             } else {
-                // Stripe zone: map column to one of six sections
                 int adjustedCol;
                 if (i < triangleStart) {
                     adjustedCol = i;
@@ -183,7 +195,15 @@ void MatrixEffect::initStreams() {
                 }
                 int stripeIdx = adjustedCol / sectionWidth;
                 if (stripeIdx >= 6) stripeIdx = 5;
-                streams_[i].baseColour = kSistersPalette[stripeIdx];
+                trueColour = kSistersPalette[stripeIdx];
+            }
+            columnColours_[i] = trueColour;
+
+            // Apply initial green override
+            if ((rng_() % 1000) < static_cast<int>(initGreenProb * 1000)) {
+                streams_[i].baseColour = kGreen;
+            } else {
+                streams_[i].baseColour = trueColour;
             }
         } else {
             streams_[i].baseColour = activeColour_;
@@ -207,10 +227,6 @@ void MatrixEffect::initStreams() {
     curRow_ = 0;
     curCol_ = 0;
     colourSet_ = false;
-
-    // Initialise sisters cycling timer (unused in column-based mode, kept for header compat)
-    lastSistersChange_ = std::chrono::steady_clock::now();
-    sistersColour_ = kGreen;
 }
 
 void MatrixEffect::updateStreams() {
@@ -229,10 +245,24 @@ void MatrixEffect::updateStreams() {
                 }
             }
             if (allDead) {
-                // Re-enter from above with current colour & shade
+                // Re-enter from above
                 s.active     = true;
                 s.headRow    = -s.trailLen;
                 s.shade      = static_cast<int>(rng_() % 5);
+
+                // Sisters mode: re-assign colour using current sine-wave green probability
+                if (cfg_.sistersMode) {
+                    double elapsedSec = std::chrono::duration<double>(
+                        std::chrono::steady_clock::now() - lastSistersChange_).count();
+                    double greenProb = kGreenProbMid + kGreenProbAmp * std::sin(
+                        2.0 * kPi * elapsedSec / kGreenCycleSec);
+
+                    if ((rng_() % 1000) < static_cast<int>(greenProb * 1000)) {
+                        s.baseColour = kGreen;
+                    } else {
+                        s.baseColour = columnColours_[col];
+                    }
+                }
             }
         } else {
             // Advance head with probability = speed (fractional)
