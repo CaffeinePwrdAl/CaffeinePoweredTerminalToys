@@ -64,6 +64,9 @@ static constexpr double kGreenProbAmp   = (kGreenProbMax - kGreenProbMin) / 2.0;
 static constexpr double kGreenCycleSec  = 3.0;
 static constexpr double kPi             = 3.14159265358979323846;
 
+// ─── Block cursor (U+2588 FULL BLOCK) ──────────────────────────────────────
+static const char kBlockCursor[] = "\xE2\x96\x88";
+
 MatrixEffect::MatrixEffect(ITerminal& term, const Config& cfg)
     : term_(term), cfg_(cfg), rng_(std::random_device{}())
 {
@@ -72,18 +75,33 @@ MatrixEffect::MatrixEffect(ITerminal& term, const Config& cfg)
 void MatrixEffect::showIntro() {
     term_.clear();
     term_.flush();
-    term_.showCursor();
+    term_.hideCursor();
     term_.flush();
 
     const int r = term_.rows();
     const int c = term_.cols();
 
     // Type a line character-by-character with natural hesitation (green, like the film)
+    // Uses a block-drawing character as a flashing "cursor" just after the last char
     auto typeLine = [&](const std::string& text, int row) {
+        auto lineStart = std::chrono::steady_clock::now();
         term_.moveCursor(row, 0);
-        for (char ch : text) {
+        for (size_t i = 0; i < text.size(); ++i) {
+            char ch = text[i];
             term_.writeChar(ch, kGreen);
+
+            // Flashing block cursor just after last character
+            int elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - lineStart).count();
+            bool flashOn = ((elapsedMs / 500) % 2) == 0;
+            if (flashOn) {
+                term_.writeString(kBlockCursor, kGreen);
+            } else {
+                term_.writeCharRaw(' ');
+            }
+
             term_.flush();
+
             int delay = 45 + static_cast<int>(rng_() % 35);
             // Extra hesitation at punctuation and spaces
             if (ch == ' ' || ch == '.' || ch == ',' || ch == '-')
@@ -107,20 +125,19 @@ void MatrixEffect::showIntro() {
     // Line 3 – three blank rows below (row 8)
     typeLine("Knock knock, Neo.", 8);
 
-    // Hesitate: just the blinking cursor for a moment
+    // Hesitate: flash the block cursor in place for 2.5s (5 × 0.5s)
+    term_.moveCursor(8, 17);
     for (int i = 0; i < 5; ++i) {
-        term_.hideCursor();
+        term_.writeString(kBlockCursor, kGreen);
         term_.flush();
-        std::this_thread::sleep_for(std::chrono::milliseconds(280));
-        term_.showCursor();
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        term_.writeCharRaw(' ');
         term_.flush();
-        std::this_thread::sleep_for(std::chrono::milliseconds(280));
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
 
     // Two "knock" pulses: flash the entire screen a subtle dark green, then back to black.
     // Setting the background colour then clearing repaints the whole screen with it.
-    term_.hideCursor();
-    term_.flush();
     for (int i = 0; i < 2; ++i) {
         // Pulse on: set bg to subtle green, clear fills screen
         term_.setBackgroundColor(kKnockFlash);
