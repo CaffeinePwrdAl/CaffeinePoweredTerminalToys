@@ -1,5 +1,5 @@
 #include "windows_terminal.h"
-#include <cstdio>
+#include <cwchar>
 
 void WindowsTerminal::init() {
     hConsole_ = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -26,38 +26,38 @@ void WindowsTerminal::shutdown() {
 }
 
 void WindowsTerminal::clear() {
-    buf_ += "\x1b[2J\x1b[H";
+    buf_ += L"\x1b[2J\x1b[H";
 }
 
 void WindowsTerminal::moveCursor(int row, int col) {
     // VT coordinates are 1-based
-    char esc[32];
-    std::snprintf(esc, sizeof(esc), "\x1b[%d;%dH", row + 1, col + 1);
+    wchar_t esc[32];
+    swprintf(esc, sizeof(esc), L"\x1b[%d;%dH", row + 1, col + 1);
     buf_ += esc;
 }
 
 void WindowsTerminal::setColour(Colour c) {
-    char esc[32];
-    std::snprintf(esc, sizeof(esc), "\x1b[38;2;%d;%d;%dm", c.r, c.g, c.b);
+    wchar_t esc[32];
+    swprintf(esc, sizeof(esc), L"\x1b[38;2;%d;%d;%dm", c.r, c.g, c.b);
     buf_ += esc;
 }
 
 void WindowsTerminal::setBackgroundColor(Colour c) {
-    char esc[32];
-    std::snprintf(esc, sizeof(esc), "\x1b[48;2;%d;%d;%dm", c.r, c.g, c.b);
+    wchar_t esc[32];
+    swprintf(esc, sizeof(esc), L"\x1b[48;2;%d;%d;%dm", c.r, c.g, c.b);
     buf_ += esc;
 }
 
-void WindowsTerminal::writeChar(char c, Colour colour) {
+void WindowsTerminal::writeChar(wchar_t c, Colour colour) {
     setColour(colour);
     buf_ += c;
 }
 
-void WindowsTerminal::writeCharRaw(char c) {
+void WindowsTerminal::writeCharRaw(wchar_t c) {
     buf_ += c;
 }
 
-void WindowsTerminal::writeString(const std::string& s, Colour colour) {
+void WindowsTerminal::writeString(const std::wstring& s, Colour colour) {
     setColour(colour);
     buf_ += s;
 }
@@ -67,7 +67,7 @@ KeyResult WindowsTerminal::pollKey() {
     if (!GetNumberOfConsoleInputEvents(hInput_, &events) || events == 0)
         return {};
 
-    char lastKey = 0;
+    wchar_t lastKey = 0;
     bool anyPressed = false;
 
     for (DWORD i = 0; i < events; ++i) {
@@ -77,7 +77,7 @@ KeyResult WindowsTerminal::pollKey() {
             break;
 
         if (rec.EventType == KEY_EVENT && rec.Event.KeyEvent.bKeyDown) {
-            char k = static_cast<char>(rec.Event.KeyEvent.wVirtualKeyCode);
+            wchar_t k = static_cast<wchar_t>(rec.Event.KeyEvent.wVirtualKeyCode);
             if (k == 0x1B)
                 return {true, 0x1B};
             lastKey = k;
@@ -91,11 +91,11 @@ KeyResult WindowsTerminal::pollKey() {
 }
 
 void WindowsTerminal::hideCursor() {
-    buf_ += "\x1b[?25l";
+    buf_ += L"\x1b[?25l";
 }
 
 void WindowsTerminal::showCursor() {
-    buf_ += "\x1b[?25h";
+    buf_ += L"\x1b[?25h";
 }
 
 int WindowsTerminal::rows() const { return size_.Y; }
@@ -105,6 +105,6 @@ void WindowsTerminal::flush() {
     if (buf_.empty())
         return;
     DWORD written = 0;
-    WriteConsoleA(hConsole_, buf_.data(), static_cast<DWORD>(buf_.size()), &written, nullptr);
+    WriteConsoleW(hConsole_, buf_.data(), static_cast<DWORD>(buf_.size()), &written, nullptr);
     buf_.clear();
 }
