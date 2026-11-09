@@ -10,13 +10,13 @@
 #include <iomanip>
 
 // ─── Character set ────────────────────────────────────────────────────────
-static const char kChars[] =
-    "0123456789"
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    "\xE3\x83\x80\xE3\x83\x8B\xE3\x83\x95\xE3\x83\x88\xE3\x83\xAD"
-    "\xE3\x83\x8D\xE3\x83\xAB\xE3\x83\xAF\xE3\x83\x8F\xE3\x83\x91\xE3\x83\xB2"
-    "\xE3\x83\xA2\xE3\x83\xAB\xE3\x83\x8D\xE3\x83\x8B\xE3\x83\x8F\xE3\x83\x88"
-    "\xE3\x83\xAD\xE3\x83\x91\xE3\x83\xA2\xE3\x83\xAB\xE3\x83\x8D\xE3\x83\x8B";
+static const wchar_t kChars[] =
+    L"0123456789"
+    L"ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    L"\u30C0\u30CB\u30F5\u30C8\u30ED"
+    L"\u30CD\u30CB\u30CF\u30CF\u30F1\u30F2"
+    L"\u30E2\u30CB\u30CD\u30CB\u30CF\u30C8"
+    L"\u30ED\u30F1\u30E2\u30CB\u30CD\u30CB";
 
 // ─── Palette (true RGB) ───────────────────────────────────────────────────
 static constexpr Colour kWhite       {255, 255, 255};
@@ -65,7 +65,7 @@ static constexpr double kGreenCycleSec  = 3.0;
 static constexpr double kPi             = 3.14159265358979323846;
 
 // ─── Block cursor (ASCII-safe solid block) ─────────────────────────────────
-static constexpr char kBlockCursor = '#';
+static constexpr wchar_t kBlockCursor = L'#';
 
 MatrixEffect::MatrixEffect(ITerminal& term, const Config& cfg)
     : term_(term), cfg_(cfg), rng_(std::random_device{}())
@@ -84,11 +84,11 @@ void MatrixEffect::showIntro() {
     // Type a line character-by-character with natural hesitation (green, like the film)
     // Uses a block-drawing character as a flashing "cursor" just after the last char.
     // After writing the block/space, we reposition back so the next char overwrites it.
-    auto typeLine = [&](const std::string& text, int row) {
+    auto typeLine = [&](const std::wstring& text, int row) {
         auto lineStart = std::chrono::steady_clock::now();
         term_.moveCursor(row, 0);
         for (size_t i = 0; i < text.size(); ++i) {
-            char ch = text[i];
+            wchar_t ch = text[i];
             term_.writeChar(ch, kGreen);
 
             // Flashing block cursor just after last character
@@ -98,7 +98,7 @@ void MatrixEffect::showIntro() {
             if (flashOn) {
                 term_.writeChar(kBlockCursor, kGreen);
             } else {
-                term_.writeCharRaw(' ');
+                term_.writeCharRaw(L' ');
             }
 
             // Reposition to just after the last typed char so next iteration overwrites
@@ -108,26 +108,26 @@ void MatrixEffect::showIntro() {
 
             int delay = 45 + static_cast<int>(rng_() % 35);
             // Extra hesitation at punctuation and spaces
-            if (ch == ' ' || ch == '.' || ch == ',' || ch == '-')
+            if (ch == L' ' || ch == L'.' || ch == L',' || ch == L'-')
                 delay += 80 + static_cast<int>(rng_() % 180);
             std::this_thread::sleep_for(std::chrono::milliseconds(delay));
         }
     };
 
     // Line 1 – top of screen (row 0)
-    typeLine("The Matrix has you...", 0);
+    typeLine(L"The Matrix has you...", 0);
 
     // Pause between lines
     std::this_thread::sleep_for(std::chrono::milliseconds(700));
 
     // Line 2 – three blank rows below (row 4)
-    typeLine("Follow the white rabbit...", 4);
+    typeLine(L"Follow the white rabbit...", 4);
 
     // Pause between lines
     std::this_thread::sleep_for(std::chrono::milliseconds(700));
 
     // Line 3 – three blank rows below (row 8)
-    typeLine("Knock knock, Neo.", 8);
+    typeLine(L"Knock knock, Neo.", 8);
 
     // Hesitate: flash the block cursor in place for 2.5s (5 × 0.5s)
     for (int i = 0; i < 5; ++i) {
@@ -136,7 +136,7 @@ void MatrixEffect::showIntro() {
         term_.flush();
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
         term_.moveCursor(8, 17);
-        term_.writeCharRaw(' ');
+        term_.writeCharRaw(L' ');
         term_.flush();
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
@@ -166,8 +166,8 @@ void MatrixEffect::showIntro() {
     term_.flush();
 }
 
-char MatrixEffect::randomChar() {
-    std::uniform_int_distribution<int> dist(0, static_cast<int>(sizeof(kChars) - 2));
+wchar_t MatrixEffect::randomChar() {
+    std::uniform_int_distribution<int> dist(0, static_cast<int>(sizeof(kChars) / sizeof(wchar_t) - 2));
     return kChars[dist(rng_)];
 }
 
@@ -241,7 +241,7 @@ void MatrixEffect::initStreams() {
     prevGrid_.assign(r, std::vector<PrevCell>(c));
     for (int row = 0; row < r; ++row) {
         for (int col = 0; col < c; ++col) {
-            prevGrid_[row][col] = {' ', kBackground.r, kBackground.g, kBackground.b};
+            prevGrid_[row][col] = {L' ', kBackground.r, kBackground.g, kBackground.b};
         }
     }
 
@@ -280,14 +280,14 @@ void MatrixEffect::resetStreams() {
     // Clear the grid
     for (int row = 0; row < r; ++row) {
         for (int col = 0; col < c; ++col) {
-            grid_[row][col] = {' ', -1, kBackground};
+            grid_[row][col] = {L' ', -1, kBackground};
         }
     }
 
     // Reset prevGrid_ so everything gets written on next frame
     for (int row = 0; row < r; ++row) {
         for (int col = 0; col < c; ++col) {
-            prevGrid_[row][col] = {' ', kBackground.r, kBackground.g, kBackground.b};
+            prevGrid_[row][col] = {L' ', kBackground.r, kBackground.g, kBackground.b};
         }
     }
 
@@ -343,7 +343,7 @@ void MatrixEffect::updateStreams() {
                 }
 
                 if (s.active && s.headRow >= 0 && s.headRow < r) {
-                    grid_[s.headRow][col] = {' ', -1, kBackground};
+                    grid_[s.headRow][col] = {L' ', -1, kBackground};
                     grid_[s.headRow][col].c      = randomChar();
                     grid_[s.headRow][col].age    = 0;
                     grid_[s.headRow][col].colour = s.baseColour;
@@ -357,7 +357,7 @@ void MatrixEffect::updateStreams() {
             if (cell.age >= 0) {
                 cell.age++;
                 if (cell.age > s.trailLen) {
-                    cell.c      = ' ';
+                    cell.c      = L' ';
                     cell.age    = -1;
                     cell.colour = kBackground;
                 }
@@ -374,11 +374,11 @@ void MatrixEffect::render() {
         for (int col = 0; col < c; ++col) {
             const auto& cell = grid_[row][col];
 
-            char ch;
+            wchar_t ch;
             Colour cellColour;
 
             if (cell.age < 0) {
-                ch = ' ';
+                ch = L' ';
                 cellColour = kBackground;
             } else {
                 ch = cell.c;
@@ -455,7 +455,7 @@ void MatrixEffect::run() {
         if (kr.pressed) {
             if (kr.key == 0x1B) {
                 break;
-            } else if (kr.key == ' ') {
+            } else if (kr.key == L' ') {
                 resetStreams();
             } else {
                 static const Colour palette[] = {

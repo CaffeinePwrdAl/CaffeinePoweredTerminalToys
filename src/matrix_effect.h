@@ -22,7 +22,7 @@ public:
 
 private:
     struct Cell {
-        char   c      = ' ';
+        wchar_t  c      = L' ';
         int    age    = -1;
         Colour colour{};
     };
@@ -31,14 +31,14 @@ private:
         int    headRow    = 0;
         double speed      = 1.0;
         int    trailLen   = 8;
-        char   ch         = '0';
+        wchar_t  ch         = L'0';
         Colour baseColour{};
         int    shade      = 2;   // 0=dim … 4=bright
         bool   active     = true;
     };
 
     struct PrevCell {
-        char    c = ' ';
+        wchar_t   c = L' ';
         uint8_t r = 0;
         uint8_t g = 0;
         uint8_t b = 0;
@@ -67,5 +67,5 @@ private:
     void resetStreams();
     void updateStreams();
     void render();
-    char randomChar();
+    wchar_t randomChar();
 };
