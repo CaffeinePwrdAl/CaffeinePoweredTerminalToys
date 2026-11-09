@@ -31,7 +31,7 @@ static constexpr Colour kKnockFlash  {0,   40,  0  };
 static constexpr Colour kBlack       {0,   0,   0  };
 
 // ─── Shade brightness multipliers (0=dim … 4=bright) ──────────────────────
-static const double kShadeScale[] = {0.2, 0.4, 0.6, 0.8, 1.0};
+static const float kShadeScale[] = {0.2f, 0.4f, 0.6f, 0.8f, 1.0f};
 
 // ─── Sisters (pride flag) palette ──────────────────────────────────────────
 static constexpr Colour kOrange      {255, 165, 0  };
@@ -57,15 +57,15 @@ static const Colour kTrianglePalette[] = {
 };
 
 // ─── Sine-wave green probability parameters ───────────────────────────────
-static constexpr double kGreenProbMin   = 0.10;
-static constexpr double kGreenProbMax   = 0.60;
-static constexpr double kGreenProbMid   = (kGreenProbMin + kGreenProbMax) / 2.0;
-static constexpr double kGreenProbAmp   = (kGreenProbMax - kGreenProbMin) / 2.0;
-static constexpr double kGreenCycleSec  = 3.0;
-static constexpr double kPi             = 3.14159265358979323846;
+static constexpr float kGreenProbMin   = 0.10;
+static constexpr float kGreenProbMax   = 0.60;
+static constexpr float kGreenProbMid   = (kGreenProbMin + kGreenProbMax) / 2.0;
+static constexpr float kGreenProbAmp   = (kGreenProbMax - kGreenProbMin) / 2.0;
+static constexpr float kGreenCycleSec  = 3.0;
+static constexpr float kPi             = 3.14159265358979323846;
 
 // ─── Block cursor (ASCII-safe solid block) ─────────────────────────────────
-static constexpr wchar_t kBlockCursor = L'#';
+static constexpr wchar_t kBlockCursor = L'\u2588';
 
 MatrixEffect::MatrixEffect(ITerminal& term, const Config& cfg)
     : term_(term), cfg_(cfg), rng_(std::random_device{}())
@@ -101,7 +101,6 @@ void MatrixEffect::showIntro() {
                 term_.writeCharRaw(L' ');
             }
 
-            // Reposition to just after the last typed char so next iteration overwrites
             term_.moveCursor(row, static_cast<int>(i) + 1);
 
             term_.flush();
@@ -118,13 +117,13 @@ void MatrixEffect::showIntro() {
     typeLine(L"The Matrix has you...", 0);
 
     // Pause between lines
-    std::this_thread::sleep_for(std::chrono::milliseconds(700));
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
 
     // Line 2 – three blank rows below (row 4)
     typeLine(L"Follow the white rabbit...", 4);
 
     // Pause between lines
-    std::this_thread::sleep_for(std::chrono::milliseconds(700));
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
 
     // Line 3 – three blank rows below (row 8)
     typeLine(L"Knock knock, Neo.", 8);
@@ -178,7 +177,7 @@ void MatrixEffect::initStreams() {
     columnColours_.resize(c);
 
     std::uniform_int_distribution<int> trailDist(cfg_.trailLenMin, cfg_.trailLenMax);
-    std::uniform_real_distribution<double> speedDist(cfg_.speedMin, cfg_.speedMax);
+    std::uniform_real_distribution<float> speedDist(cfg_.speedMin, cfg_.speedMax);
     std::uniform_int_distribution<int> offsetDist(1, cfg_.initialOffsetMax);
 
     // Sisters mode: assign colour based on column position (portrait pride flag)
@@ -193,7 +192,7 @@ void MatrixEffect::initStreams() {
     lastSistersChange_ = std::chrono::steady_clock::now();
 
     // Compute initial green probability (t=0 → sin(0)=0 → midpoint)
-    double initGreenProb = kGreenProbMid;
+    float initGreenProb = kGreenProbMid;
 
     for (int i = 0; i < c; ++i) {
         streams_[i].headRow    = -offsetDist(rng_);
@@ -264,10 +263,10 @@ void MatrixEffect::resetStreams() {
 
         // Sisters mode: re-apply green probability using current sine wave
         if (cfg_.sistersMode) {
-            double elapsedSec = std::chrono::duration<double>(
+            float elapsedSec = std::chrono::duration<float>(
                 std::chrono::steady_clock::now() - lastSistersChange_).count();
-            double greenProb = kGreenProbMid + kGreenProbAmp * std::sin(
-                2.0 * kPi * elapsedSec / kGreenCycleSec);
+            float greenProb = kGreenProbMid + kGreenProbAmp * std::sin(
+                2.0f * kPi * elapsedSec / kGreenCycleSec);
 
             if ((rng_() % 1000) < static_cast<int>(greenProb * 1000)) {
                 streams_[i].baseColour = kGreen;
@@ -320,10 +319,10 @@ void MatrixEffect::updateStreams() {
 
                 // Sisters mode: re-assign colour using current sine-wave green probability
                 if (cfg_.sistersMode) {
-                    double elapsedSec = std::chrono::duration<double>(
+                    float elapsedSec = std::chrono::duration<float>(
                         std::chrono::steady_clock::now() - lastSistersChange_).count();
-                    double greenProb = kGreenProbMid + kGreenProbAmp * std::sin(
-                        2.0 * kPi * elapsedSec / kGreenCycleSec);
+                    float greenProb = kGreenProbMid + kGreenProbAmp * std::sin(
+                        2.0f * kPi * elapsedSec / kGreenCycleSec);
 
                     if ((rng_() % 1000) < static_cast<int>(greenProb * 1000)) {
                         s.baseColour = kGreen;
@@ -334,7 +333,7 @@ void MatrixEffect::updateStreams() {
             }
         } else {
             // Advance head with probability = speed (fractional)
-            double frac = std::fmod(s.speed, 1.0);
+            float frac = std::fmod(s.speed, 1.0);
             if (frac >= 1.0 || (rng_() % 1000) < static_cast<int>(frac * 1000)) {
                 s.headRow++;
                 if (s.headRow >= r) {
@@ -383,13 +382,13 @@ void MatrixEffect::render() {
             } else {
                 ch = cell.c;
                 const auto& s = streams_[col];
-                double scale = kShadeScale[s.shade];
+                float scale = kShadeScale[s.shade];
 
                 if (cell.age == 0) {
                     cellColour = kWhite;
                 } else {
                     // t goes from 1.0 (age 1, full brightness) to 0.0 (age trailLen, fully faded)
-                    double t = 1.0 - static_cast<double>(cell.age - 1) / static_cast<double>(s.trailLen);
+                    float t = 1.0 - static_cast<float>(cell.age - 1) / static_cast<float>(s.trailLen);
                     if (t < 0.0) t = 0.0;
 
                     // Interpolate from base colour (at shade scale) toward background
@@ -492,28 +491,28 @@ void MatrixEffect::runPerf() {
     constexpr auto kDuration = std::chrono::seconds(10);
     auto start = std::chrono::high_resolution_clock::now();
     int frames = 0;
-    double totalUpdateMs = 0.0;
-    double totalRenderMs = 0.0;
-    double totalPollMs = 0.0;
+    float totalUpdateMs = 0.0;
+    float totalRenderMs = 0.0;
+    float totalPollMs = 0.0;
 
     while (true) {
         // Poll
         auto t0 = std::chrono::high_resolution_clock::now();
         term_.pollKey();
         auto t1 = std::chrono::high_resolution_clock::now();
-        totalPollMs += std::chrono::duration<double, std::milli>(t1 - t0).count();
+        totalPollMs += std::chrono::duration<float, std::milli>(t1 - t0).count();
 
         // Update
         t0 = std::chrono::high_resolution_clock::now();
         updateStreams();
         t1 = std::chrono::high_resolution_clock::now();
-        totalUpdateMs += std::chrono::duration<double, std::milli>(t1 - t0).count();
+        totalUpdateMs += std::chrono::duration<float, std::milli>(t1 - t0).count();
 
         // Render (includes flush)
         t0 = std::chrono::high_resolution_clock::now();
         render();
         t1 = std::chrono::high_resolution_clock::now();
-        totalRenderMs += std::chrono::duration<double, std::milli>(t1 - t0).count();
+        totalRenderMs += std::chrono::duration<float, std::milli>(t1 - t0).count();
 
         frames++;
 
@@ -522,9 +521,9 @@ void MatrixEffect::runPerf() {
             break;
     }
 
-    double elapsedSec = std::chrono::duration<double>(
+    float elapsedSec = std::chrono::duration<float>(
         std::chrono::high_resolution_clock::now() - start).count();
-    double fps = static_cast<double>(frames) / elapsedSec;
+    float fps = static_cast<float>(frames) / elapsedSec;
 
     // Write result to dated log file (append)
     auto now = std::chrono::system_clock::now();
