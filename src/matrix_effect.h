@@ -7,7 +7,15 @@
 
 class MatrixEffect {
 public:
-    explicit MatrixEffect(ITerminal& term);
+    struct Config {
+        int    trailLenMin      = 12;
+        int    trailLenMax      = 29;
+        double speedMin         = 0.5;
+        double speedMax         = 3.0;
+        int    initialOffsetMax = 20;
+    };
+
+    explicit MatrixEffect(ITerminal& term, const Config& cfg = {});
     void run();
     void runPerf();
 
@@ -36,6 +44,7 @@ private:
     };
 
     ITerminal&              term_;
+    Config                  cfg_;
     std::vector<std::vector<Cell>> grid_;
     std::vector<Stream>     streams_;
     std::mt19937            rng_;

@@ -33,8 +33,8 @@ static constexpr Colour kBlack       {0,   0,   0  };
 // Shade multipliers: how bright the base colour is at full intensity
 static constexpr double kShadeScale[5] = {0.30, 0.50, 0.70, 0.85, 1.00};
 
-MatrixEffect::MatrixEffect(ITerminal& term)
-    : term_(term), rng_(std::random_device{}())
+MatrixEffect::MatrixEffect(ITerminal& term, const Config& cfg)
+    : term_(term), cfg_(cfg), rng_(std::random_device{}())
 {
 }
 
@@ -122,10 +122,15 @@ void MatrixEffect::initStreams() {
     const int r = term_.rows();
     const int c = term_.cols();
     streams_.resize(c);
+
+    std::uniform_int_distribution<int> trailDist(cfg_.trailLenMin, cfg_.trailLenMax);
+    std::uniform_real_distribution<double> speedDist(cfg_.speedMin, cfg_.speedMax);
+    std::uniform_int_distribution<int> offsetDist(1, cfg_.initialOffsetMax);
+
     for (int i = 0; i < c; ++i) {
-        streams_[i].headRow    = -static_cast<int>(rng_() % 20);
-        streams_[i].speed      = 0.5 + (rng_() % 100) / 40.0;
-        streams_[i].trailLen   = 12 + static_cast<int>(rng_() % 18);
+        streams_[i].headRow    = -offsetDist(rng_);
+        streams_[i].speed      = speedDist(rng_);
+        streams_[i].trailLen   = trailDist(rng_);
         streams_[i].ch         = randomChar();
         streams_[i].baseColour = activeColour_;
         streams_[i].shade      = static_cast<int>(rng_() % 5);
