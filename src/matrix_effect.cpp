@@ -83,8 +83,12 @@ void MatrixEffect::updateStreams() {
         double frac = std::fmod(s.speed, 1.0);
         if (frac >= 1.0 || (rng_() % 1000) < static_cast<int>(frac * 1000)) {
             s.headRow++;
-            if (s.headRow >= r)
-                s.headRow = -s.trailLen;
+            if (s.headRow >= r) {
+                // Wrap: re-enter from above, pick up current colour & shade
+                s.headRow    = -s.trailLen;
+                s.baseColour = activeColour_;
+                s.shade      = static_cast<int>(rng_() % 5);
+            }
 
             if (s.headRow >= 0 && s.headRow < r) {
                 grid_[s.headRow][col] = {' ', -1, kBackground};
