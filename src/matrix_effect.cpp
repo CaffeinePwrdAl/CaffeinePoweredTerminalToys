@@ -82,7 +82,8 @@ void MatrixEffect::showIntro() {
     const int c = term_.cols();
 
     // Type a line character-by-character with natural hesitation (green, like the film)
-    // Uses a block-drawing character as a flashing "cursor" just after the last char
+    // Uses a block-drawing character as a flashing "cursor" just after the last char.
+    // After writing the block/space, we reposition back so the next char overwrites it.
     auto typeLine = [&](const std::string& text, int row) {
         auto lineStart = std::chrono::steady_clock::now();
         term_.moveCursor(row, 0);
@@ -99,6 +100,9 @@ void MatrixEffect::showIntro() {
             } else {
                 term_.writeCharRaw(' ');
             }
+
+            // Reposition to just after the last typed char so next iteration overwrites
+            term_.moveCursor(row, static_cast<int>(i) + 1);
 
             term_.flush();
 
@@ -126,11 +130,12 @@ void MatrixEffect::showIntro() {
     typeLine("Knock knock, Neo.", 8);
 
     // Hesitate: flash the block cursor in place for 2.5s (5 × 0.5s)
-    term_.moveCursor(8, 17);
     for (int i = 0; i < 5; ++i) {
+        term_.moveCursor(8, 17);
         term_.writeString(kBlockCursor, kGreen);
         term_.flush();
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        term_.moveCursor(8, 17);
         term_.writeCharRaw(' ');
         term_.flush();
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
