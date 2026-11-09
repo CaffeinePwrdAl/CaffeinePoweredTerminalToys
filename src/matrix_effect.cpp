@@ -47,11 +47,11 @@ void MatrixEffect::showIntro() {
     const int r = term_.rows();
     const int c = term_.cols();
 
-    // Type a line character-by-character with natural hesitation
+    // Type a line character-by-character with natural hesitation (green, like the film)
     auto typeLine = [&](const std::string& text, int row) {
         term_.moveCursor(row, 0);
         for (char ch : text) {
-            term_.writeChar(ch, kWhite);
+            term_.writeChar(ch, kGreen);
             int delay = 45 + static_cast<int>(rng_() % 35);
             // Extra hesitation at punctuation and spaces
             if (ch == ' ' || ch == '.' || ch == ',' || ch == '-')
@@ -61,20 +61,20 @@ void MatrixEffect::showIntro() {
         term_.flush();
     };
 
-    // Line 1 – top of screen
+    // Line 1 – top of screen (row 0)
     typeLine("The Matrix has you...", 0);
 
     // Pause between lines
     std::this_thread::sleep_for(std::chrono::milliseconds(700));
 
-    // Line 2 (two rows below)
-    typeLine("Follow the white rabbit...", 2);
+    // Line 2 – three blank rows below (row 4)
+    typeLine("Follow the white rabbit...", 4);
 
     // Pause between lines
     std::this_thread::sleep_for(std::chrono::milliseconds(700));
 
-    // Line 3 (two rows below)
-    typeLine("Knock knock, Neo.", 4);
+    // Line 3 – three blank rows below (row 8)
+    typeLine("Knock knock, Neo.", 8);
 
     // Hesitate: just the blinking cursor for a moment
     for (int i = 0; i < 5; ++i) {
@@ -86,17 +86,20 @@ void MatrixEffect::showIntro() {
         std::this_thread::sleep_for(std::chrono::milliseconds(280));
     }
 
-    // Two "knock" pulses: flash the screen background bright yellow, then back to black
+    // Two "knock" pulses: flash the entire screen bright yellow, then back to black.
+    // Setting the background colour then clearing repaints the whole screen with it.
     term_.hideCursor();
     term_.flush();
     for (int i = 0; i < 2; ++i) {
-        // Pulse on
+        // Pulse on: set bg to yellow, clear fills screen yellow
         term_.setBackgroundColor(kKnockFlash);
+        term_.clear();
         term_.flush();
         std::this_thread::sleep_for(std::chrono::milliseconds(220));
 
-        // Pulse off
+        // Pulse off: set bg to black, clear fills screen black
         term_.setBackgroundColor(kBlack);
+        term_.clear();
         term_.flush();
         std::this_thread::sleep_for(std::chrono::milliseconds(220));
     }
