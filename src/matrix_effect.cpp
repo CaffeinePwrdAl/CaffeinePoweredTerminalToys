@@ -199,18 +199,8 @@ void MatrixEffect::render() {
 
         if (topRow == -1) continue; // No active cells in this column
 
-        term_.moveCursor(topRow, col);
-
-        std::string buf;
-        Colour curColour{};
-        bool first = true;
-
-        auto flush = [&]() {
-            if (!buf.empty()) {
-                term_.writeString(buf, curColour);
-                buf.clear();
-            }
-        };
+        const auto& s = streams_[col];
+        double scale = kShadeScale[s.shade];
 
         for (int row = topRow; row <= botRow; ++row) {
             const auto& cell = grid_[row][col];
@@ -224,8 +214,6 @@ void MatrixEffect::render() {
                 cellColour = kWhite;
             } else {
                 ch = cell.c;
-                const auto& s = streams_[col];
-                double scale = kShadeScale[s.shade];
 
                 // t goes from 1.0 (age 1, full brightness) to 0.0 (age trailLen, fully faded)
                 double t = 1.0 - static_cast<double>(cell.age - 1) / static_cast<double>(s.trailLen);
@@ -237,14 +225,9 @@ void MatrixEffect::render() {
                 cellColour.b = static_cast<uint8_t>(kBackground.b + (s.baseColour.b * scale - kBackground.b) * t);
             }
 
-            if (first || cellColour.r != curColour.r || cellColour.g != curColour.g || cellColour.b != curColour.b) {
-                flush();
-                curColour = cellColour;
-                first = false;
-            }
-            buf += ch;
+            term_.moveCursor(row, col);
+            term_.writeChar(ch, cellColour);
         }
-        flush();
     }
 }
 
