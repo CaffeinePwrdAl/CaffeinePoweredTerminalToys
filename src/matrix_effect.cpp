@@ -43,6 +43,10 @@ static const Colour kSistersPalette[] = {
     kPurple   // purple
 };
 
+// Weighted distribution: green gets weight 6, others get 1 each.
+// P(green) = 6/11 ≈ 54.5%
+static const std::vector<double> kSistersWeights = {6.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+
 // Shade multipliers: how bright the base colour is at full intensity
 static constexpr double kShadeScale[5] = {0.30, 0.50, 0.70, 0.85, 1.00};
 
@@ -170,10 +174,26 @@ void MatrixEffect::initStreams() {
     curRow_ = 0;
     curCol_ = 0;
     colourSet_ = false;
+
+    // Initialise sisters cycling timer
+    lastSistersChange_ = std::chrono::steady_clock::now();
+    sistersColour_ = kGreen;
 }
 
 void MatrixEffect::updateStreams() {
     const int r = term_.rows();
+
+    // Sisters mode: periodically update the "new trail" colour
+    if (cfg_.sistersMode) {
+        auto now = std::chrono::steady_clock::now();
+        auto elapsed = now - lastSistersChange_;
+        if (elapsed >= std::chrono::seconds(3)) {
+            // Weighted pick: >50% chance of green
+            std::discrete_distribution<int> dist(kSistersWeights.begin(), kSistersWeights.end());
+            sistersColour_ = kSistersPalette[dist(rng_)];
+            lastSistersChange_ = now;
+        }
+    }
 
     for (int col = 0; col < static_cast<int>(streams_.size()); ++col) {
         auto& s = streams_[col];
@@ -191,7 +211,7 @@ void MatrixEffect::updateStreams() {
                 // Re-enter from above with current colour & shade
                 s.active     = true;
                 s.headRow    = -s.trailLen;
-                s.baseColour = activeColour_;
+                s.baseColour = cfg_.sistersMode ? sistersColour_ : activeColour_;
                 s.shade      = static_cast<int>(rng_() % 5);
             }
         } else {
