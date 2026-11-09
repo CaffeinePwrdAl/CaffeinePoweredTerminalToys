@@ -30,6 +30,9 @@ static constexpr Colour kBlue        {0,   0,   200};
 static constexpr Colour kKnockFlash  {0,   40,  0  };
 static constexpr Colour kBlack       {0,   0,   0  };
 
+// ─── Shade brightness multipliers (0=dim … 4=bright) ──────────────────────
+static const double kShadeScale[] = {0.2, 0.4, 0.6, 0.8, 1.0};
+
 // ─── Sisters (pride flag) palette ──────────────────────────────────────────
 static constexpr Colour kOrange      {255, 165, 0  };
 static constexpr Colour kPurple      {128, 0,   128};
