@@ -163,12 +163,15 @@ void MatrixEffect::updateStreams() {
             }
         }
 
-        // Age all cells in this column
+        // Age all cells in this column; clear expired ones in place
         for (int row = 0; row < r; ++row) {
             auto& cell = grid_[row][col];
             if (cell.age >= 0) {
                 cell.age++;
                 if (cell.age > s.trailLen) {
+                    // Clear this cell on screen immediately
+                    term_.moveCursor(row, col);
+                    term_.writeChar(' ', kBackground);
                     cell.c      = ' ';
                     cell.age    = -1;
                     cell.colour = kBackground;
@@ -182,8 +185,20 @@ void MatrixEffect::render() {
     const int r = term_.rows();
     const int c = term_.cols();
 
-    for (int row = 0; row < r; ++row) {
-        term_.moveCursor(row, 0);
+    for (int col = 0; col < c; ++col) {
+        // Find the range of active cells in this column
+        int topRow = -1;
+        int botRow = -1;
+        for (int row = 0; row < r; ++row) {
+            if (grid_[row][col].age >= 0) {
+                if (topRow == -1) topRow = row;
+                botRow = row;
+            }
+        }
+
+        if (topRow == -1) continue; // No active cells in this column
+
+        term_.moveCursor(topRow, col);
 
         std::string buf;
         Colour curColour{};
@@ -196,21 +211,17 @@ void MatrixEffect::render() {
             }
         };
 
-        for (int col = 0; col < c; ++col) {
+        for (int row = topRow; row <= botRow; ++row) {
             const auto& cell = grid_[row][col];
+            if (cell.age < 0) continue; // gap (shouldn't happen, but safe)
+
             char ch;
             Colour cellColour;
 
-            if (cell.age < 0) {
-                // Background glow
-                ch = ' ';
-                cellColour = kBackground;
-            } else if (cell.age == 0) {
-                // Hottest tip: white
+            if (cell.age == 0) {
                 ch = cell.c;
                 cellColour = kWhite;
             } else {
-                // Fade from bright base colour toward background
                 ch = cell.c;
                 const auto& s = streams_[col];
                 double scale = kShadeScale[s.shade];
