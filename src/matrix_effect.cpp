@@ -33,7 +33,10 @@ static constexpr Colour kBlack       {0,   0,   0  };
 // ─── Sisters (pride flag) palette ──────────────────────────────────────────
 static constexpr Colour kOrange      {255, 165, 0  };
 static constexpr Colour kPurple      {128, 0,   128};
+static constexpr Colour kPink        {255, 105, 180};
+static constexpr Colour kLightBlue   {173, 216, 230};
 
+// Six stripe colours (top-to-bottom in the flag → left-to-right in portrait)
 static const Colour kSistersPalette[] = {
     kGreen,   // green
     kRed,     // red
@@ -43,12 +46,12 @@ static const Colour kSistersPalette[] = {
     kPurple   // purple
 };
 
-// Weighted distribution: green gets weight 6, others get 1 each.
-// P(green) = 6/11 ≈ 54.5%
-static const std::vector<double> kSistersWeights = {6.0, 1.0, 1.0, 1.0, 1.0, 1.0};
-
-// Shade multipliers: how bright the base colour is at full intensity
-static constexpr double kShadeScale[5] = {0.30, 0.50, 0.70, 0.85, 1.00};
+// Triangle colours (centre of the flag in portrait orientation)
+static const Colour kTrianglePalette[] = {
+    kWhite,
+    kPink,
+    kLightBlue
+};
 
 MatrixEffect::MatrixEffect(ITerminal& term, const Config& cfg)
     : term_(term), cfg_(cfg), rng_(std::random_device{}())
@@ -144,17 +147,44 @@ void MatrixEffect::initStreams() {
     std::uniform_real_distribution<double> speedDist(cfg_.speedMin, cfg_.speedMax);
     std::uniform_int_distribution<int> offsetDist(1, cfg_.initialOffsetMax);
 
-    // Sisters mode: each stream gets a random colour from the pride palette
-    std::uniform_int_distribution<int> paletteDist(0, 5);
+    // Sisters mode: assign colour based on column position (portrait pride flag)
+    int triangleStart = c / 3;
+    int triangleEnd   = (2 * c) / 3;
+    int nonTriCols    = c - (triangleEnd - triangleStart);
+    int sectionWidth  = nonTriCols / 6;
+
+    std::uniform_int_distribution<int> triDist(0, 2);
 
     for (int i = 0; i < c; ++i) {
         streams_[i].headRow    = -offsetDist(rng_);
         streams_[i].speed      = speedDist(rng_);
         streams_[i].trailLen   = trailDist(rng_);
         streams_[i].ch         = randomChar();
-        streams_[i].baseColour = cfg_.sistersMode ? kSistersPalette[paletteDist(rng_)] : activeColour_;
         streams_[i].shade      = static_cast<int>(rng_() % 5);
         streams_[i].active     = true;
+
+        if (cfg_.sistersMode) {
+            // 50% chance of plain green matrix code
+            if ((rng_() % 1000) < 500) {
+                streams_[i].baseColour = kGreen;
+            } else if (i >= triangleStart && i < triangleEnd) {
+                // Centre columns: random triangle colour
+                streams_[i].baseColour = kTrianglePalette[triDist(rng_)];
+            } else {
+                // Stripe zone: map column to one of six sections
+                int adjustedCol;
+                if (i < triangleStart) {
+                    adjustedCol = i;
+                } else {
+                    adjustedCol = i - (triangleEnd - triangleStart);
+                }
+                int stripeIdx = adjustedCol / sectionWidth;
+                if (stripeIdx >= 6) stripeIdx = 5;
+                streams_[i].baseColour = kSistersPalette[stripeIdx];
+            }
+        } else {
+            streams_[i].baseColour = activeColour_;
+        }
     }
 
     // Pre-fill: simulate enough frames so ~half the screen is covered
@@ -175,25 +205,13 @@ void MatrixEffect::initStreams() {
     curCol_ = 0;
     colourSet_ = false;
 
-    // Initialise sisters cycling timer
+    // Initialise sisters cycling timer (unused in column-based mode, kept for header compat)
     lastSistersChange_ = std::chrono::steady_clock::now();
     sistersColour_ = kGreen;
 }
 
 void MatrixEffect::updateStreams() {
     const int r = term_.rows();
-
-    // Sisters mode: periodically update the "new trail" colour
-    if (cfg_.sistersMode) {
-        auto now = std::chrono::steady_clock::now();
-        auto elapsed = now - lastSistersChange_;
-        if (elapsed >= std::chrono::seconds(3)) {
-            // Weighted pick: >50% chance of green
-            std::discrete_distribution<int> dist(kSistersWeights.begin(), kSistersWeights.end());
-            sistersColour_ = kSistersPalette[dist(rng_)];
-            lastSistersChange_ = now;
-        }
-    }
 
     for (int col = 0; col < static_cast<int>(streams_.size()); ++col) {
         auto& s = streams_[col];
@@ -211,7 +229,6 @@ void MatrixEffect::updateStreams() {
                 // Re-enter from above with current colour & shade
                 s.active     = true;
                 s.headRow    = -s.trailLen;
-                s.baseColour = cfg_.sistersMode ? sistersColour_ : activeColour_;
                 s.shade      = static_cast<int>(rng_() % 5);
             }
         } else {
