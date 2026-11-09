@@ -55,7 +55,7 @@ void MatrixEffect::initStreams() {
     for (int i = 0; i < c; ++i) {
         streams_[i].headRow  = -static_cast<int>(rng_() % 20);  // start above screen
         streams_[i].speed    = 0.5 + (rng_() % 100) / 40.0;      // 0.5 – 3.0
-        streams_[i].trailLen = 6 + static_cast<int>(rng_() % 9); // 6 – 14
+        streams_[i].trailLen = 12 + static_cast<int>(rng_() % 18); // 12 – 30
         streams_[i].ch       = randomChar();
     }
 }
@@ -133,7 +133,7 @@ void MatrixEffect::run() {
     term_.clear();
 
     auto frameStart = std::chrono::high_resolution_clock::now();
-    constexpr auto kFrameDuration = std::chrono::milliseconds(33); // ~30 fps
+    constexpr auto kFrameDuration = std::chrono::milliseconds(16); // ~60 fps
 
     while (true) {
         // ── Poll for key input ──────────────────────────────────────────

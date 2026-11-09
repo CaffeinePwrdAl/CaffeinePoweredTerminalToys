@@ -62,14 +62,28 @@ KeyResult WindowsTerminal::pollKey() {
     if (!GetNumberOfConsoleInputEvents(hInput_, &events) || events == 0)
         return {};
 
-    INPUT_RECORD rec{};
-    DWORD read = 0;
-    if (!ReadConsoleInput(hInput_, &rec, 1, &read))
-        return {};
+    // Drain ALL pending input events so the buffer doesn't build up.
+    // If any of them is ESC, report that immediately.
+    char lastKey = 0;
+    bool anyPressed = false;
 
-    if (rec.EventType == KEY_EVENT && rec.Event.KeyEvent.bKeyDown) {
-        return {true, static_cast<char>(rec.Event.KeyEvent.wVirtualKeyCode)};
+    for (DWORD i = 0; i < events; ++i) {
+        INPUT_RECORD rec{};
+        DWORD read = 0;
+        if (!ReadConsoleInput(hInput_, &rec, 1, &read))
+            break;
+
+        if (rec.EventType == KEY_EVENT && rec.Event.KeyEvent.bKeyDown) {
+            char k = static_cast<char>(rec.Event.KeyEvent.wVirtualKeyCode);
+            if (k == 0x1B)
+                return {true, 0x1B};
+            lastKey = k;
+            anyPressed = true;
+        }
     }
+
+    if (anyPressed)
+        return {true, lastKey};
     return {};
 }
 
