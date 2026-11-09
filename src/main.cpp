@@ -5,15 +5,21 @@
 
 int main(int argc, char* argv[]) {
     bool perfMode = false;
+    bool sistersMode = false;
     for (int i = 1; i < argc; ++i) {
-        if (std::string(argv[i]) == "--perf")
+        std::string arg = argv[i];
+        if (arg == "--perf")
             perfMode = true;
+        else if (arg == "--sisters")
+            sistersMode = true;
     }
 
     WindowsTerminal term;
     term.init();
 
-    MatrixEffect effect(term);
+    MatrixEffect::Config cfg;
+    cfg.sistersMode = sistersMode;
+    MatrixEffect effect(term, cfg);
     if (perfMode)
         effect.runPerf();
     else

@@ -30,6 +30,19 @@ static constexpr Colour kBlue        {0,   0,   200};
 static constexpr Colour kKnockFlash  {0,   40,  0  };
 static constexpr Colour kBlack       {0,   0,   0  };
 
+// ─── Sisters (pride flag) palette ──────────────────────────────────────────
+static constexpr Colour kOrange      {255, 165, 0  };
+static constexpr Colour kPurple      {128, 0,   128};
+
+static const Colour kSistersPalette[] = {
+    kGreen,   // green
+    kRed,     // red
+    kOrange,  // orange
+    kYellow,  // yellow
+    kBlue,    // blue
+    kPurple   // purple
+};
+
 // Shade multipliers: how bright the base colour is at full intensity
 static constexpr double kShadeScale[5] = {0.30, 0.50, 0.70, 0.85, 1.00};
 
@@ -127,12 +140,15 @@ void MatrixEffect::initStreams() {
     std::uniform_real_distribution<double> speedDist(cfg_.speedMin, cfg_.speedMax);
     std::uniform_int_distribution<int> offsetDist(1, cfg_.initialOffsetMax);
 
+    // Sisters mode: each stream gets a random colour from the pride palette
+    std::uniform_int_distribution<int> paletteDist(0, 5);
+
     for (int i = 0; i < c; ++i) {
         streams_[i].headRow    = -offsetDist(rng_);
         streams_[i].speed      = speedDist(rng_);
         streams_[i].trailLen   = trailDist(rng_);
         streams_[i].ch         = randomChar();
-        streams_[i].baseColour = activeColour_;
+        streams_[i].baseColour = cfg_.sistersMode ? kSistersPalette[paletteDist(rng_)] : activeColour_;
         streams_[i].shade      = static_cast<int>(rng_() % 5);
         streams_[i].active     = true;
     }
