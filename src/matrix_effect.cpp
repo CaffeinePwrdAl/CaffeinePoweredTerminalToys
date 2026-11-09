@@ -6,12 +6,27 @@
 #include <vector>
 #include <string>
 
-// ─── Character set (digits, katakana-ish, letters) ────────────────────────
+// ─── Character set ────────────────────────────────────────────────────────
 static const char kChars[] =
     "0123456789"
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    "アイウエオカキクケコサシスセソタチツテト"
-    "ナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン";
+    "\xE3\x83\x80\xE3\x83\x8B\xE3\x83\x95\xE3\x83\x88\xE3\x83\xAD"
+    "\xE3\x83\x8D\xE3\x83\xAB\xE3\x83\xAF\xE3\x83\x8F\xE3\x83\x91\xE3\x83\xB2"
+    "\xE3\x83\xA2\xE3\x83\xAB\xE3\x83\x8D\xE3\x83\x8B\xE3\x83\x8F\xE3\x83\x88"
+    "\xE3\x83\xAD\xE3\x83\x91\xE3\x83\xA2\xE3\x83\xAB\xE3\x83\x8D\xE3\x83\x8B";
+
+// ─── Palette (true RGB) ───────────────────────────────────────────────────
+static constexpr Colour kWhite       {255, 255, 255};
+static constexpr Colour kBackground  {0,   15,  0  };
+static constexpr Colour kGreen       {0,   200, 0  };
+static constexpr Colour kCyan        {0,   200, 200};
+static constexpr Colour kYellow      {200, 200, 0  };
+static constexpr Colour kMagenta     {200, 0,   200};
+static constexpr Colour kRed         {200, 0,   0  };
+static constexpr Colour kBlue        {0,   0,   200};
+
+// Shade multipliers: how bright the base colour is at full intensity
+static constexpr double kShadeScale[5] = {0.30, 0.50, 0.70, 0.85, 1.00};
 
 MatrixEffect::MatrixEffect(ITerminal& term)
     : term_(term), rng_(std::random_device{}())
@@ -25,9 +40,7 @@ void MatrixEffect::showIntro() {
     const int r = term_.rows();
     const int c = term_.cols();
 
-    // "Go find the white rabbit." – centred, green
     const std::string line1 = "Go find the white rabbit.";
-    const std::string line2 = "";
     const std::string line3 = "You're here.";
 
     auto centre = [&](const std::string& s) -> int {
@@ -36,11 +49,10 @@ void MatrixEffect::showIntro() {
 
     int midRow = r / 2;
     term_.moveCursor(midRow - 1, centre(line1));
-    term_.writeString(line1, Colour::BrightGreen);
+    term_.writeString(line1, kWhite);
     term_.moveCursor(midRow + 1, centre(line3));
-    term_.writeString(line3, Colour::Green);
+    term_.writeString(line3, kGreen);
 
-    // Hold for ~2.5 s
     std::this_thread::sleep_for(std::chrono::milliseconds(2500));
 }
 
@@ -53,10 +65,12 @@ void MatrixEffect::initStreams() {
     const int c = term_.cols();
     streams_.resize(c);
     for (int i = 0; i < c; ++i) {
-        streams_[i].headRow  = -static_cast<int>(rng_() % 20);  // start above screen
-        streams_[i].speed    = 0.5 + (rng_() % 100) / 40.0;      // 0.5 – 3.0
-        streams_[i].trailLen = 12 + static_cast<int>(rng_() % 18); // 12 – 30
-        streams_[i].ch       = randomChar();
+        streams_[i].headRow    = -static_cast<int>(rng_() % 20);
+        streams_[i].speed      = 0.5 + (rng_() % 100) / 40.0;
+        streams_[i].trailLen   = 12 + static_cast<int>(rng_() % 18);
+        streams_[i].ch         = randomChar();
+        streams_[i].baseColour = activeColour_;
+        streams_[i].shade      = static_cast<int>(rng_() % 5);
     }
 }
 
@@ -66,24 +80,20 @@ void MatrixEffect::updateStreams() {
     for (int col = 0; col < static_cast<int>(streams_.size()); ++col) {
         auto& s = streams_[col];
 
-        // Advance head with probability = speed (fractional)
         double frac = std::fmod(s.speed, 1.0);
         if (frac >= 1.0 || (rng_() % 1000) < static_cast<int>(frac * 1000)) {
             s.headRow++;
-            // Wrap: re-enter from above
             if (s.headRow >= r)
                 s.headRow = -s.trailLen;
 
-            // Spawn new head character
             if (s.headRow >= 0 && s.headRow < r) {
-                grid_[s.headRow][col] = {' ', -1, Colour::Green}; // reset cell
+                grid_[s.headRow][col] = {' ', -1, kBackground};
                 grid_[s.headRow][col].c      = randomChar();
                 grid_[s.headRow][col].age    = 0;
-                grid_[s.headRow][col].colour = activeColour_;
+                grid_[s.headRow][col].colour = s.baseColour;
             }
         }
 
-        // Age all cells in this column
         for (int row = 0; row < r; ++row) {
             auto& cell = grid_[row][col];
             if (cell.age >= 0) {
@@ -91,7 +101,7 @@ void MatrixEffect::updateStreams() {
                 if (cell.age > s.trailLen) {
                     cell.c      = ' ';
                     cell.age    = -1;
-                    cell.colour = Colour::Green;
+                    cell.colour = kBackground;
                 }
             }
         }
@@ -105,10 +115,9 @@ void MatrixEffect::render() {
     for (int row = 0; row < r; ++row) {
         term_.moveCursor(row, 0);
 
-        // Batch the row into colour segments to minimise API calls.
-        // Each row has at most 3 colour runs: White (head), BrightGreen (age 1), spawn colour.
         std::string buf;
-        Colour curColour = Colour::Green;
+        Colour curColour{};
+        bool first = true;
 
         auto flush = [&]() {
             if (!buf.empty()) {
@@ -123,22 +132,33 @@ void MatrixEffect::render() {
             Colour cellColour;
 
             if (cell.age < 0) {
+                // Background glow
                 ch = ' ';
-                cellColour = Colour::Green;
+                cellColour = kBackground;
             } else if (cell.age == 0) {
+                // Hottest tip: white
                 ch = cell.c;
-                cellColour = Colour::White;
-            } else if (cell.age == 1) {
-                ch = cell.c;
-                cellColour = Colour::BrightGreen;
+                cellColour = kWhite;
             } else {
+                // Fade from bright base colour toward background
                 ch = cell.c;
-                cellColour = cell.colour;
+                const auto& s = streams_[col];
+                double scale = kShadeScale[s.shade];
+
+                // t goes from 1.0 (age 1, full brightness) to 0.0 (age trailLen, fully faded)
+                double t = 1.0 - static_cast<double>(cell.age - 1) / static_cast<double>(s.trailLen);
+                if (t < 0.0) t = 0.0;
+
+                // Interpolate from base colour (at shade scale) toward background
+                cellColour.r = static_cast<uint8_t>(kBackground.r + (s.baseColour.r * scale - kBackground.r) * t);
+                cellColour.g = static_cast<uint8_t>(kBackground.g + (s.baseColour.g * scale - kBackground.g) * t);
+                cellColour.b = static_cast<uint8_t>(kBackground.b + (s.baseColour.b * scale - kBackground.b) * t);
             }
 
-            if (cellColour != curColour) {
+            if (first || cellColour.r != curColour.r || cellColour.g != curColour.g || cellColour.b != curColour.b) {
                 flush();
                 curColour = cellColour;
+                first = false;
             }
             buf += ch;
         }
@@ -157,30 +177,25 @@ void MatrixEffect::run() {
     term_.clear();
 
     auto frameStart = std::chrono::high_resolution_clock::now();
-    constexpr auto kFrameDuration = std::chrono::milliseconds(16); // ~60 fps
+    constexpr auto kFrameDuration = std::chrono::milliseconds(16);
 
     while (true) {
-        // ── Poll for key input ──────────────────────────────────────────
         KeyResult kr = term_.pollKey();
         if (kr.pressed) {
-            if (kr.key == 0x1B) {          // ESC
+            if (kr.key == 0x1B) {
                 break;
             }
-            // Cycle colour on any other key
             static const Colour palette[] = {
-                Colour::Green, Colour::Cyan, Colour::Yellow,
-                Colour::Magenta, Colour::Red, Colour::Blue
+                kGreen, kCyan, kYellow, kMagenta, kRed, kBlue
             };
             static int idx = 0;
             idx = (idx + 1) % 6;
             activeColour_ = palette[idx];
         }
 
-        // ── Update & render ────────────────────────────────────────────
         updateStreams();
         render();
 
-        // ── Frame pacing ───────────────────────────────────────────────
         auto now = std::chrono::high_resolution_clock::now();
         auto elapsed = now - frameStart;
         if (elapsed < kFrameDuration)

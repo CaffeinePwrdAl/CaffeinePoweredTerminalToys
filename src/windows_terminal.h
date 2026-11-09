@@ -21,5 +21,5 @@ private:
     HANDLE hInput_   = nullptr;
     COORD  size_{};
 
-    static WORD toAttr(Colour c);
+    void setColour(Colour c);
 };

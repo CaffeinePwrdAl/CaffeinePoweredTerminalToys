@@ -1,4 +1,5 @@
 #include "windows_terminal.h"
+#include <cstdio>
 
 void WindowsTerminal::init() {
     hConsole_ = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -7,12 +8,18 @@ void WindowsTerminal::init() {
     GetConsoleScreenBufferInfo(hConsole_, &info);
     size_ = info.dwSize;
 
+    // Enable ANSI escape sequence processing (true colour)
+    DWORD mode = 0;
+    GetConsoleMode(hConsole_, &mode);
+    SetConsoleMode(hConsole_, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+
     SetConsoleMode(hInput_, ENABLE_WINDOW_INPUT | ENABLE_EXTENDED_FLAGS);
 }
 
 void WindowsTerminal::shutdown() {
     showCursor();
-    SetConsoleTextAttribute(hConsole_, FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE);
+    // Reset to default white-on-black
+    setColour({255, 255, 255});
 }
 
 void WindowsTerminal::clear() {
@@ -30,29 +37,22 @@ void WindowsTerminal::moveCursor(int row, int col) {
     SetConsoleCursorPosition(hConsole_, pos);
 }
 
-WORD WindowsTerminal::toAttr(Colour c) {
-    switch (c) {
-        case Colour::Green:       return FOREGROUND_GREEN;
-        case Colour::BrightGreen: return FOREGROUND_GREEN | FOREGROUND_INTENSITY;
-        case Colour::White:       return FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE | FOREGROUND_INTENSITY;
-        case Colour::Red:         return FOREGROUND_RED | FOREGROUND_INTENSITY;
-        case Colour::Blue:        return FOREGROUND_BLUE | FOREGROUND_INTENSITY;
-        case Colour::Yellow:      return FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_INTENSITY;
-        case Colour::Cyan:        return FOREGROUND_GREEN | FOREGROUND_BLUE | FOREGROUND_INTENSITY;
-        case Colour::Magenta:     return FOREGROUND_RED | FOREGROUND_BLUE | FOREGROUND_INTENSITY;
-    }
-    return 7;
+void WindowsTerminal::setColour(Colour c) {
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "\x1b[38;2;%d;%d;%dm", c.r, c.g, c.b);
+    DWORD written = 0;
+    WriteConsoleA(hConsole_, buf, static_cast<DWORD>(strlen(buf)), &written, nullptr);
 }
 
 void WindowsTerminal::writeChar(char c, Colour colour) {
-    SetConsoleTextAttribute(hConsole_, toAttr(colour));
+    setColour(colour);
     char buf[1] = {c};
     DWORD written = 0;
     WriteConsoleA(hConsole_, buf, 1, &written, nullptr);
 }
 
 void WindowsTerminal::writeString(const std::string& s, Colour colour) {
-    SetConsoleTextAttribute(hConsole_, toAttr(colour));
+    setColour(colour);
     DWORD written = 0;
     WriteConsoleA(hConsole_, s.data(), static_cast<DWORD>(s.size()), &written, nullptr);
 }
@@ -62,8 +62,6 @@ KeyResult WindowsTerminal::pollKey() {
     if (!GetNumberOfConsoleInputEvents(hInput_, &events) || events == 0)
         return {};
 
-    // Drain ALL pending input events so the buffer doesn't build up.
-    // If any of them is ESC, report that immediately.
     char lastKey = 0;
     bool anyPressed = false;
 

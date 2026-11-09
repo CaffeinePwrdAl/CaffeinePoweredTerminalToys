@@ -14,21 +14,23 @@ private:
     struct Cell {
         char   c      = ' ';
         int    age    = -1;
-        Colour colour = Colour::Green;
+        Colour colour{};
     };
 
     struct Stream {
-        int    headRow  = 0;
-        double speed    = 1.0;
-        int    trailLen = 8;
-        char   ch       = '0';
+        int    headRow    = 0;
+        double speed      = 1.0;
+        int    trailLen   = 8;
+        char   ch         = '0';
+        Colour baseColour{};
+        int    shade      = 2;   // 0=dim … 4=bright
     };
 
     ITerminal&              term_;
     std::vector<std::vector<Cell>> grid_;
     std::vector<Stream>     streams_;
     std::mt19937            rng_;
-    Colour                  activeColour_ = Colour::Green;
+    Colour                  activeColour_{0, 200, 0};
 
     void showIntro();
     void initStreams();

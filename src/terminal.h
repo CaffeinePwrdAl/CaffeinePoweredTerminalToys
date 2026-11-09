@@ -1,15 +1,11 @@
 #pragma once
 #include <string>
+#include <cstdint>
 
-enum class Colour {
-    Green,
-    BrightGreen,
-    White,
-    Red,
-    Blue,
-    Yellow,
-    Cyan,
-    Magenta
+struct Colour {
+    uint8_t r = 0;
+    uint8_t g = 0;
+    uint8_t b = 0;
 };
 
 struct KeyResult {
