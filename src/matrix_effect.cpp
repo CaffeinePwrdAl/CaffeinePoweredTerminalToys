@@ -380,7 +380,7 @@ void MatrixEffect::run() {
     term_.flush();
 
     auto frameStart = std::chrono::high_resolution_clock::now();
-    constexpr auto kFrameDuration = std::chrono::milliseconds(16);
+    constexpr auto kFrameDuration = std::chrono::milliseconds(32);
 
     while (true) {
         KeyResult kr = term_.pollKey();

@@ -9,7 +9,7 @@ class MatrixEffect {
 public:
     struct Config {
         int    trailLenMin      = 12;
-        int    trailLenMax      = 29;
+        int    trailLenMax      = 50;
         double speedMin         = 0.5;
         double speedMax         = 3.0;
         int    initialOffsetMax = 20;
