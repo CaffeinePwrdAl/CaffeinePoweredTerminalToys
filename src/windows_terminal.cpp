@@ -17,58 +17,49 @@ void WindowsTerminal::init() {
 }
 
 void WindowsTerminal::shutdown() {
+    flush();
     showCursor();
     // Reset to default white-on-black
     setColour({255, 255, 255});
     setBackgroundColor({0, 0, 0});
+    flush();
 }
 
 void WindowsTerminal::clear() {
-    CONSOLE_SCREEN_BUFFER_INFO info{};
-    GetConsoleScreenBufferInfo(hConsole_, &info);
-    COORD home{0, 0};
-    DWORD cells = static_cast<DWORD>(size_.X * size_.Y);
-    FillConsoleOutputCharacterA(hConsole_, ' ', cells, home, &cells);
-    FillConsoleOutputAttribute(hConsole_, 7, cells, home, &cells);
-    SetConsoleCursorPosition(hConsole_, home);
+    buf_ += "\x1b[2J\x1b[H";
 }
 
 void WindowsTerminal::moveCursor(int row, int col) {
-    COORD pos{static_cast<SHORT>(col), static_cast<SHORT>(row)};
-    SetConsoleCursorPosition(hConsole_, pos);
+    // VT coordinates are 1-based
+    char esc[32];
+    std::snprintf(esc, sizeof(esc), "\x1b[%d;%dH", row + 1, col + 1);
+    buf_ += esc;
 }
 
 void WindowsTerminal::setColour(Colour c) {
-    char buf[32];
-    std::snprintf(buf, sizeof(buf), "\x1b[38;2;%d;%d;%dm", c.r, c.g, c.b);
-    DWORD written = 0;
-    WriteConsoleA(hConsole_, buf, static_cast<DWORD>(strlen(buf)), &written, nullptr);
+    char esc[32];
+    std::snprintf(esc, sizeof(esc), "\x1b[38;2;%d;%d;%dm", c.r, c.g, c.b);
+    buf_ += esc;
 }
 
 void WindowsTerminal::setBackgroundColor(Colour c) {
-    char buf[32];
-    std::snprintf(buf, sizeof(buf), "\x1b[48;2;%d;%d;%dm", c.r, c.g, c.b);
-    DWORD written = 0;
-    WriteConsoleA(hConsole_, buf, static_cast<DWORD>(strlen(buf)), &written, nullptr);
+    char esc[32];
+    std::snprintf(esc, sizeof(esc), "\x1b[48;2;%d;%d;%dm", c.r, c.g, c.b);
+    buf_ += esc;
 }
 
 void WindowsTerminal::writeChar(char c, Colour colour) {
     setColour(colour);
-    char buf[1] = {c};
-    DWORD written = 0;
-    WriteConsoleA(hConsole_, buf, 1, &written, nullptr);
+    buf_ += c;
 }
 
 void WindowsTerminal::writeCharRaw(char c) {
-    char buf[1] = {c};
-    DWORD written = 0;
-    WriteConsoleA(hConsole_, buf, 1, &written, nullptr);
+    buf_ += c;
 }
 
 void WindowsTerminal::writeString(const std::string& s, Colour colour) {
     setColour(colour);
-    DWORD written = 0;
-    WriteConsoleA(hConsole_, s.data(), static_cast<DWORD>(s.size()), &written, nullptr);
+    buf_ += s;
 }
 
 KeyResult WindowsTerminal::pollKey() {
@@ -100,18 +91,20 @@ KeyResult WindowsTerminal::pollKey() {
 }
 
 void WindowsTerminal::hideCursor() {
-    CONSOLE_CURSOR_INFO ci{};
-    GetConsoleCursorInfo(hConsole_, &ci);
-    ci.bVisible = FALSE;
-    SetConsoleCursorInfo(hConsole_, &ci);
+    buf_ += "\x1b[?25l";
 }
 
 void WindowsTerminal::showCursor() {
-    CONSOLE_CURSOR_INFO ci{};
-    GetConsoleCursorInfo(hConsole_, &ci);
-    ci.bVisible = TRUE;
-    SetConsoleCursorInfo(hConsole_, &ci);
+    buf_ += "\x1b[?25h";
 }
 
 int WindowsTerminal::rows() const { return size_.Y; }
 int WindowsTerminal::cols() const { return size_.X; }
+
+void WindowsTerminal::flush() {
+    if (buf_.empty())
+        return;
+    DWORD written = 0;
+    WriteConsoleA(hConsole_, buf_.data(), static_cast<DWORD>(buf_.size()), &written, nullptr);
+    buf_.clear();
+}

@@ -1,6 +1,7 @@
 #pragma once
 #include "terminal.h"
 #include <windows.h>
+#include <string>
 
 class WindowsTerminal : public ITerminal {
 public:
@@ -18,9 +19,11 @@ public:
     int rows() const override;
     int cols() const override;
     void setBackgroundColor(Colour c) override;
+    void flush() override;
 
 private:
     HANDLE hConsole_ = nullptr;
     HANDLE hInput_   = nullptr;
     COORD  size_{};
+    std::string buf_;
 };

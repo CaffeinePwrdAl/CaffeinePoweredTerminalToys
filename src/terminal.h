@@ -31,4 +31,5 @@ public:
     virtual int rows() const = 0;
     virtual int cols() const = 0;
     virtual void setBackgroundColor(Colour c) = 0;
+    virtual void flush() = 0;
 };

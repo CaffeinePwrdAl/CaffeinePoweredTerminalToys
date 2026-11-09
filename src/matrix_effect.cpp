@@ -40,7 +40,9 @@ MatrixEffect::MatrixEffect(ITerminal& term)
 
 void MatrixEffect::showIntro() {
     term_.clear();
+    term_.flush();
     term_.showCursor();
+    term_.flush();
 
     const int r = term_.rows();
     const int c = term_.cols();
@@ -56,6 +58,7 @@ void MatrixEffect::showIntro() {
                 delay += 80 + static_cast<int>(rng_() % 180);
             std::this_thread::sleep_for(std::chrono::milliseconds(delay));
         }
+        term_.flush();
     };
 
     // Line 1 – top of screen
@@ -76,28 +79,35 @@ void MatrixEffect::showIntro() {
     // Hesitate: just the blinking cursor for a moment
     for (int i = 0; i < 5; ++i) {
         term_.hideCursor();
+        term_.flush();
         std::this_thread::sleep_for(std::chrono::milliseconds(280));
         term_.showCursor();
+        term_.flush();
         std::this_thread::sleep_for(std::chrono::milliseconds(280));
     }
 
     // Two "knock" pulses: flash the screen background bright yellow, then back to black
     term_.hideCursor();
+    term_.flush();
     for (int i = 0; i < 2; ++i) {
         // Pulse on
         term_.setBackgroundColor(kKnockFlash);
+        term_.flush();
         std::this_thread::sleep_for(std::chrono::milliseconds(220));
 
         // Pulse off
         term_.setBackgroundColor(kBlack);
+        term_.flush();
         std::this_thread::sleep_for(std::chrono::milliseconds(220));
     }
 
     // Reset background to black for the rain
     term_.setBackgroundColor(kBlack);
+    term_.flush();
 
     // Clear for the rain
     term_.clear();
+    term_.flush();
 }
 
 char MatrixEffect::randomChar() {
@@ -106,6 +116,7 @@ char MatrixEffect::randomChar() {
 }
 
 void MatrixEffect::initStreams() {
+    const int r = term_.rows();
     const int c = term_.cols();
     streams_.resize(c);
     for (int i = 0; i < c; ++i) {
@@ -119,10 +130,22 @@ void MatrixEffect::initStreams() {
     }
 
     // Pre-fill: simulate enough frames so ~half the screen is covered
-    const int r = term_.rows();
     for (int i = 0; i < r; ++i) {
         updateStreams();
     }
+
+    // Initialise prevGrid_ to "all background" so first render writes everything
+    prevGrid_.assign(r, std::vector<PrevCell>(c));
+    for (int row = 0; row < r; ++row) {
+        for (int col = 0; col < c; ++col) {
+            prevGrid_[row][col] = {' ', kBackground.r, kBackground.g, kBackground.b};
+        }
+    }
+
+    // Reset cursor tracking
+    curRow_ = 0;
+    curCol_ = 0;
+    colourSet_ = false;
 }
 
 void MatrixEffect::updateStreams() {
@@ -166,15 +189,12 @@ void MatrixEffect::updateStreams() {
             }
         }
 
-        // Age all cells in this column; clear expired ones in place
+        // Age all cells in this column; mark expired ones (no screen write here)
         for (int row = 0; row < r; ++row) {
             auto& cell = grid_[row][col];
             if (cell.age >= 0) {
                 cell.age++;
                 if (cell.age > s.trailLen) {
-                    // Clear this cell on screen immediately
-                    term_.moveCursor(row, col);
-                    term_.writeChar(' ', kBackground);
                     cell.c      = ' ';
                     cell.age    = -1;
                     cell.colour = kBackground;
@@ -188,59 +208,70 @@ void MatrixEffect::render() {
     const int r = term_.rows();
     const int c = term_.cols();
 
-    for (int col = 0; col < c; ++col) {
-        // Find the range of active cells in this column
-        int topRow = -1;
-        int botRow = -1;
-        for (int row = 0; row < r; ++row) {
-            if (grid_[row][col].age >= 0) {
-                if (topRow == -1) topRow = row;
-                botRow = row;
-            }
-        }
-
-        if (topRow == -1) continue; // No active cells in this column
-
-        const auto& s = streams_[col];
-        double scale = kShadeScale[s.shade];
-
-        Colour lastColour{};
-        bool colourSet = false;
-
-        for (int row = topRow; row <= botRow; ++row) {
+    for (int row = 0; row < r; ++row) {
+        for (int col = 0; col < c; ++col) {
             const auto& cell = grid_[row][col];
-            if (cell.age < 0) continue; // gap (shouldn't happen, but safe)
 
             char ch;
             Colour cellColour;
 
-            if (cell.age == 0) {
-                ch = cell.c;
-                cellColour = kWhite;
+            if (cell.age < 0) {
+                ch = ' ';
+                cellColour = kBackground;
             } else {
                 ch = cell.c;
+                const auto& s = streams_[col];
+                double scale = kShadeScale[s.shade];
 
-                // t goes from 1.0 (age 1, full brightness) to 0.0 (age trailLen, fully faded)
-                double t = 1.0 - static_cast<double>(cell.age - 1) / static_cast<double>(s.trailLen);
-                if (t < 0.0) t = 0.0;
+                if (cell.age == 0) {
+                    cellColour = kWhite;
+                } else {
+                    // t goes from 1.0 (age 1, full brightness) to 0.0 (age trailLen, fully faded)
+                    double t = 1.0 - static_cast<double>(cell.age - 1) / static_cast<double>(s.trailLen);
+                    if (t < 0.0) t = 0.0;
 
-                // Interpolate from base colour (at shade scale) toward background
-                cellColour.r = static_cast<uint8_t>(kBackground.r + (s.baseColour.r * scale - kBackground.r) * t);
-                cellColour.g = static_cast<uint8_t>(kBackground.g + (s.baseColour.g * scale - kBackground.g) * t);
-                cellColour.b = static_cast<uint8_t>(kBackground.b + (s.baseColour.b * scale - kBackground.b) * t);
+                    // Interpolate from base colour (at shade scale) toward background
+                    cellColour.r = static_cast<uint8_t>(kBackground.r + (s.baseColour.r * scale - kBackground.r) * t);
+                    cellColour.g = static_cast<uint8_t>(kBackground.g + (s.baseColour.g * scale - kBackground.g) * t);
+                    cellColour.b = static_cast<uint8_t>(kBackground.b + (s.baseColour.b * scale - kBackground.b) * t);
+                }
             }
 
-            // Only emit colour escape when it changes
-            if (!colourSet || cellColour.r != lastColour.r || cellColour.g != lastColour.g || cellColour.b != lastColour.b) {
-                term_.setColour(cellColour);
-                lastColour = cellColour;
-                colourSet = true;
+            // Quantise colour to 16 levels per channel (step of 16)
+            uint8_t qr = (cellColour.r / 16) * 16;
+            uint8_t qg = (cellColour.g / 16) * 16;
+            uint8_t qb = (cellColour.b / 16) * 16;
+
+            // Compare to previous frame – skip if unchanged
+            const auto& prev = prevGrid_[row][col];
+            if (prev.c == ch && prev.r == qr && prev.g == qg && prev.b == qb) {
+                continue;
             }
 
-            term_.moveCursor(row, col);
+            // Position cursor only when it isn't already at this cell
+            if (curRow_ != row || curCol_ != col) {
+                term_.moveCursor(row, col);
+                curRow_ = row;
+                curCol_ = col;
+            }
+
+            // Emit colour escape only when it changes
+            if (!colourSet_ || qr != lastColour_.r || qg != lastColour_.g || qb != lastColour_.b) {
+                term_.setColour({qr, qg, qb});
+                lastColour_ = {qr, qg, qb};
+                colourSet_ = true;
+            }
+
             term_.writeCharRaw(ch);
+            curCol_++;
+
+            // Update previous-frame buffer
+            prevGrid_[row][col] = {ch, qr, qg, qb};
         }
     }
+
+    // Single flush: all buffered escapes and characters written in one syscall
+    term_.flush();
 }
 
 void MatrixEffect::run() {
@@ -252,6 +283,7 @@ void MatrixEffect::run() {
 
     initStreams();
     term_.clear();
+    term_.flush();
 
     auto frameStart = std::chrono::high_resolution_clock::now();
     constexpr auto kFrameDuration = std::chrono::milliseconds(16);
@@ -288,7 +320,9 @@ void MatrixEffect::runPerf() {
 
     initStreams();
     term_.clear();
+    term_.flush();
     term_.hideCursor();
+    term_.flush();
 
     constexpr auto kDuration = std::chrono::seconds(10);
     auto start = std::chrono::high_resolution_clock::now();
@@ -310,7 +344,7 @@ void MatrixEffect::runPerf() {
         t1 = std::chrono::high_resolution_clock::now();
         totalUpdateMs += std::chrono::duration<double, std::milli>(t1 - t0).count();
 
-        // Render
+        // Render (includes flush)
         t0 = std::chrono::high_resolution_clock::now();
         render();
         t1 = std::chrono::high_resolution_clock::now();
@@ -357,4 +391,5 @@ void MatrixEffect::runPerf() {
     out.close();
 
     term_.showCursor();
+    term_.flush();
 }
