@@ -28,11 +28,25 @@ private:
         bool   active     = true;
     };
 
+    struct PrevCell {
+        char    c = ' ';
+        uint8_t r = 0;
+        uint8_t g = 0;
+        uint8_t b = 0;
+    };
+
     ITerminal&              term_;
     std::vector<std::vector<Cell>> grid_;
     std::vector<Stream>     streams_;
     std::mt19937            rng_;
     Colour                  activeColour_{0, 200, 0};
+
+    // Diff-based rendering state
+    std::vector<std::vector<PrevCell>> prevGrid_;
+    int    curRow_    = 0;
+    int    curCol_    = 0;
+    Colour lastColour_{};
+    bool   colourSet_ = false;
 
     void showIntro();
     void initStreams();
