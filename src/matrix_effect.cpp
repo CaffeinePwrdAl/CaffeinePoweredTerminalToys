@@ -95,7 +95,7 @@ void MatrixEffect::showIntro() {
         term_.setBackgroundColor(kKnockFlash);
         term_.clear();
         term_.flush();
-        std::this_thread::sleep_for(std::chrono::milliseconds(220));
+        std::this_thread::sleep_for(std::chrono::milliseconds(60));
 
         // Pulse off: set bg to black, clear fills screen black
         term_.setBackgroundColor(kBlack);
