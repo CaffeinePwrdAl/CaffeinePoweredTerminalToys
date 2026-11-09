@@ -24,6 +24,8 @@ static constexpr Colour kYellow      {200, 200, 0  };
 static constexpr Colour kMagenta     {200, 0,   200};
 static constexpr Colour kRed         {200, 0,   0  };
 static constexpr Colour kBlue        {0,   0,   200};
+static constexpr Colour kKnockGrey   {40,  40,  40 };
+static constexpr Colour kBlack       {0,   0,   0  };
 
 // Shade multipliers: how bright the base colour is at full intensity
 static constexpr double kShadeScale[5] = {0.30, 0.50, 0.70, 0.85, 1.00};
@@ -35,25 +37,68 @@ MatrixEffect::MatrixEffect(ITerminal& term)
 
 void MatrixEffect::showIntro() {
     term_.clear();
-    term_.hideCursor();
+    term_.showCursor();
 
     const int r = term_.rows();
     const int c = term_.cols();
 
-    const std::string line1 = "Go find the white rabbit.";
-    const std::string line3 = "You're here.";
-
-    auto centre = [&](const std::string& s) -> int {
-        return (c - static_cast<int>(s.size())) / 2;
+    // Type a line character-by-character with natural hesitation
+    auto typeLine = [&](const std::string& text, int row) {
+        term_.moveCursor(row, 0);
+        for (char ch : text) {
+            term_.writeChar(ch, kWhite);
+            int delay = 45 + static_cast<int>(rng_() % 35);
+            // Extra hesitation at punctuation and spaces
+            if (ch == ' ' || ch == '.' || ch == ',' || ch == '-')
+                delay += 80 + static_cast<int>(rng_() % 180);
+            std::this_thread::sleep_for(std::chrono::milliseconds(delay));
+        }
     };
 
-    int midRow = r / 2;
-    term_.moveCursor(midRow - 1, centre(line1));
-    term_.writeString(line1, kWhite);
-    term_.moveCursor(midRow + 1, centre(line3));
-    term_.writeString(line3, kGreen);
+    // Line 1
+    typeLine("The Matrix has you...", r / 3);
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(2500));
+    // Pause between lines
+    std::this_thread::sleep_for(std::chrono::milliseconds(700));
+
+    // Line 2 (two rows below)
+    typeLine("Follow the white rabbit...", r / 3 + 2);
+
+    // Pause between lines
+    std::this_thread::sleep_for(std::chrono::milliseconds(700));
+
+    // Line 3 (two rows below)
+    typeLine("Knock knock, Neo.", r / 3 + 4);
+
+    // Hesitate: just the blinking cursor for a moment
+    for (int i = 0; i < 5; ++i) {
+        term_.hideCursor();
+        std::this_thread::sleep_for(std::chrono::milliseconds(280));
+        term_.showCursor();
+        std::this_thread::sleep_for(std::chrono::milliseconds(280));
+    }
+
+    // Two "knock" pulses: flash the screen dark grey, then back to black
+    term_.hideCursor();
+    for (int i = 0; i < 2; ++i) {
+        // Pulse on: fill screen with dark grey
+        std::string line(c, ' ');
+        for (int row = 0; row < r; ++row) {
+            term_.moveCursor(row, 0);
+            term_.writeString(line, kKnockGrey);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(220));
+
+        // Pulse off: back to black
+        for (int row = 0; row < r; ++row) {
+            term_.moveCursor(row, 0);
+            term_.writeString(line, kBlack);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(220));
+    }
+
+    // Clear for the rain
+    term_.clear();
 }
 
 char MatrixEffect::randomChar() {
