@@ -67,29 +67,6 @@ static constexpr double kPi             = 3.14159265358979323846;
 // ─── Block cursor (ASCII-safe solid block) ─────────────────────────────────
 static constexpr wchar_t kBlockCursor = L'#';
 
-// ─── Full-width character detection ────────────────────────────────────────
-// East Asian Wide/Fullwidth characters occupy two terminal columns.
-static bool isFullWidth(wchar_t c) {
-    if (c < 0x1100) return false;
-    if (c >= 0x1100 && c <= 0x115F) return true;   // Hangul Jamo
-    if (c >= 0x2E80 && c <= 0x303E) return true;   // CJK Radicals, CJK Symbols
-    if (c >= 0x3041 && c <= 0x3096) return true;   // Hiragana
-    if (c >= 0x3099 && c <= 0x30FF) return true;   // Katakana
-    if (c >= 0x3105 && c <= 0x312F) return true;   // Bopomofo
-    if (c >= 0x3190 && c <= 0x31E3) return true;   // Kanbun, CJK Compatibility
-    if (c >= 0x3200 && c <= 0x323E) return true;   // CJK Enclosed
-    if (c >= 0x3250 && c <= 0x325F) return true;   // CJK Strokes
-    if (c >= 0x328A && c <= 0x32B0) return true;   // CJK Fraction
-    if (c >= 0x32C0 && c <= 0x33FF) return true;   // CJK Symbols
-    if (c >= 0x4E00 && c <= 0x9FFF) return true;   // CJK Unified Ideographs
-    if (c >= 0xA000 && c <= 0xA4CF) return true;   // Yi
-    if (c >= 0xF900 && c <= 0xFAFF) return true;   // CJK Compatibility Ideographs
-    if (c >= 0xFE30 && c <= 0xFE4F) return true;   // CJK Compatibility Forms
-    if (c >= 0xFF01 && c <= 0xFF60) return true;   // Fullwidth Forms
-    if (c >= 0xFFE0 && c <= 0xFFFD) return true;   // Halfwidth/Fullwidth
-    return false;
-}
-
 MatrixEffect::MatrixEffect(ITerminal& term, const Config& cfg)
     : term_(term), cfg_(cfg), rng_(std::random_device{}())
 {
@@ -125,9 +102,7 @@ void MatrixEffect::showIntro() {
             }
 
             // Reposition to just after the last typed char so next iteration overwrites
-            int colAfter = static_cast<int>(i) + 1;
-            if (isFullWidth(ch)) colAfter += 1;
-            term_.moveCursor(row, colAfter);
+            term_.moveCursor(row, static_cast<int>(i) + 1);
 
             term_.flush();
 
@@ -450,7 +425,7 @@ void MatrixEffect::render() {
             }
 
             term_.writeCharRaw(ch);
-            curCol_ += isFullWidth(ch) ? 2 : 1;
+            curCol_++;
 
             // Update previous-frame buffer
             prevGrid_[row][col] = {ch, qr, qg, qb};

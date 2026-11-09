@@ -32,19 +32,19 @@ void WindowsTerminal::clear() {
 void WindowsTerminal::moveCursor(int row, int col) {
     // VT coordinates are 1-based
     wchar_t esc[32];
-    swprintf(esc, sizeof(esc), L"\x1b[%d;%dH", row + 1, col + 1);
+    swprintf(esc, sizeof(esc) / sizeof(wchar_t), L"\x1b[%d;%dH", row + 1, col + 1);
     buf_ += esc;
 }
 
 void WindowsTerminal::setColour(Colour c) {
     wchar_t esc[32];
-    swprintf(esc, sizeof(esc), L"\x1b[38;2;%d;%d;%dm", c.r, c.g, c.b);
+    swprintf(esc, sizeof(esc) / sizeof(wchar_t), L"\x1b[38;2;%d;%d;%dm", c.r, c.g, c.b);
     buf_ += esc;
 }
 
 void WindowsTerminal::setBackgroundColor(Colour c) {
     wchar_t esc[32];
-    swprintf(esc, sizeof(esc), L"\x1b[48;2;%d;%d;%dm", c.r, c.g, c.b);
+    swprintf(esc, sizeof(esc) / sizeof(wchar_t), L"\x1b[48;2;%d;%d;%dm", c.r, c.g, c.b);
     buf_ += esc;
 }
 
