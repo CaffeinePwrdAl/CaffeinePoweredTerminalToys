@@ -15,6 +15,7 @@ public:
     void showCursor() override;
     int rows() const override;
     int cols() const override;
+    void setBackgroundColor(Colour c) override;
 
 private:
     HANDLE hConsole_ = nullptr;

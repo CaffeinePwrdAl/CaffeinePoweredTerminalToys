@@ -24,7 +24,7 @@ static constexpr Colour kYellow      {200, 200, 0  };
 static constexpr Colour kMagenta     {200, 0,   200};
 static constexpr Colour kRed         {200, 0,   0  };
 static constexpr Colour kBlue        {0,   0,   200};
-static constexpr Colour kKnockGrey   {255, 255, 0  };
+static constexpr Colour kKnockFlash  {255, 255, 0  };
 static constexpr Colour kBlack       {0,   0,   0  };
 
 // Shade multipliers: how bright the base colour is at full intensity
@@ -78,24 +78,20 @@ void MatrixEffect::showIntro() {
         std::this_thread::sleep_for(std::chrono::milliseconds(280));
     }
 
-    // Two "knock" pulses: flash the screen bright yellow, then back to black
+    // Two "knock" pulses: flash the screen background bright yellow, then back to black
     term_.hideCursor();
     for (int i = 0; i < 2; ++i) {
-        // Pulse on: fill screen with bright yellow
-        std::string line(c, ' ');
-        for (int row = 0; row < r; ++row) {
-            term_.moveCursor(row, 0);
-            term_.writeString(line, kKnockGrey);
-        }
+        // Pulse on
+        term_.setBackgroundColor(kKnockFlash);
         std::this_thread::sleep_for(std::chrono::milliseconds(220));
 
-        // Pulse off: back to black
-        for (int row = 0; row < r; ++row) {
-            term_.moveCursor(row, 0);
-            term_.writeString(line, kBlack);
-        }
+        // Pulse off
+        term_.setBackgroundColor(kBlack);
         std::this_thread::sleep_for(std::chrono::milliseconds(220));
     }
+
+    // Reset background to black for the rain
+    term_.setBackgroundColor(kBlack);
 
     // Clear for the rain
     term_.clear();

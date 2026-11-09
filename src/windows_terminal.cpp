@@ -20,6 +20,7 @@ void WindowsTerminal::shutdown() {
     showCursor();
     // Reset to default white-on-black
     setColour({255, 255, 255});
+    setBackgroundColor({0, 0, 0});
 }
 
 void WindowsTerminal::clear() {
@@ -40,6 +41,13 @@ void WindowsTerminal::moveCursor(int row, int col) {
 void WindowsTerminal::setColour(Colour c) {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "\x1b[38;2;%d;%d;%dm", c.r, c.g, c.b);
+    DWORD written = 0;
+    WriteConsoleA(hConsole_, buf, static_cast<DWORD>(strlen(buf)), &written, nullptr);
+}
+
+void WindowsTerminal::setBackgroundColor(Colour c) {
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "\x1b[48;2;%d;%d;%dm", c.r, c.g, c.b);
     DWORD written = 0;
     WriteConsoleA(hConsole_, buf, static_cast<DWORD>(strlen(buf)), &written, nullptr);
 }

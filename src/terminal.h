@@ -28,4 +28,5 @@ public:
     virtual void showCursor() = 0;
     virtual int rows() const = 0;
     virtual int cols() const = 0;
+    virtual void setBackgroundColor(Colour c) = 0;
 };
