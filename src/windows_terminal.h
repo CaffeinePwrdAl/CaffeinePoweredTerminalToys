@@ -9,6 +9,8 @@ public:
     void clear() override;
     void moveCursor(int row, int col) override;
     void writeChar(char c, Colour colour) override;
+    void writeCharRaw(char c) override;
+    void setColour(Colour c) override;
     void writeString(const std::string& s, Colour colour) override;
     KeyResult pollKey() override;
     void hideCursor() override;
@@ -21,6 +23,4 @@ private:
     HANDLE hConsole_ = nullptr;
     HANDLE hInput_   = nullptr;
     COORD  size_{};
-
-    void setColour(Colour c);
 };

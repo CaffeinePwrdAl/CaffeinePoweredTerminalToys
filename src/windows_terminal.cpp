@@ -59,6 +59,12 @@ void WindowsTerminal::writeChar(char c, Colour colour) {
     WriteConsoleA(hConsole_, buf, 1, &written, nullptr);
 }
 
+void WindowsTerminal::writeCharRaw(char c) {
+    char buf[1] = {c};
+    DWORD written = 0;
+    WriteConsoleA(hConsole_, buf, 1, &written, nullptr);
+}
+
 void WindowsTerminal::writeString(const std::string& s, Colour colour) {
     setColour(colour);
     DWORD written = 0;

@@ -6,6 +6,8 @@
 #include <vector>
 #include <string>
 #include <fstream>
+#include <sstream>
+#include <iomanip>
 
 // ─── Character set ────────────────────────────────────────────────────────
 static const char kChars[] =
@@ -202,6 +204,9 @@ void MatrixEffect::render() {
         const auto& s = streams_[col];
         double scale = kShadeScale[s.shade];
 
+        Colour lastColour{};
+        bool colourSet = false;
+
         for (int row = topRow; row <= botRow; ++row) {
             const auto& cell = grid_[row][col];
             if (cell.age < 0) continue; // gap (shouldn't happen, but safe)
@@ -225,8 +230,15 @@ void MatrixEffect::render() {
                 cellColour.b = static_cast<uint8_t>(kBackground.b + (s.baseColour.b * scale - kBackground.b) * t);
             }
 
+            // Only emit colour escape when it changes
+            if (!colourSet || cellColour.r != lastColour.r || cellColour.g != lastColour.g || cellColour.b != lastColour.b) {
+                term_.setColour(cellColour);
+                lastColour = cellColour;
+                colourSet = true;
+            }
+
             term_.moveCursor(row, col);
-            term_.writeChar(ch, cellColour);
+            term_.writeCharRaw(ch);
         }
     }
 }
@@ -281,10 +293,29 @@ void MatrixEffect::runPerf() {
     constexpr auto kDuration = std::chrono::seconds(10);
     auto start = std::chrono::high_resolution_clock::now();
     int frames = 0;
+    double totalUpdateMs = 0.0;
+    double totalRenderMs = 0.0;
+    double totalPollMs = 0.0;
 
     while (true) {
+        // Poll
+        auto t0 = std::chrono::high_resolution_clock::now();
+        term_.pollKey();
+        auto t1 = std::chrono::high_resolution_clock::now();
+        totalPollMs += std::chrono::duration<double, std::milli>(t1 - t0).count();
+
+        // Update
+        t0 = std::chrono::high_resolution_clock::now();
         updateStreams();
+        t1 = std::chrono::high_resolution_clock::now();
+        totalUpdateMs += std::chrono::duration<double, std::milli>(t1 - t0).count();
+
+        // Render
+        t0 = std::chrono::high_resolution_clock::now();
         render();
+        t1 = std::chrono::high_resolution_clock::now();
+        totalRenderMs += std::chrono::duration<double, std::milli>(t1 - t0).count();
+
         frames++;
 
         auto now = std::chrono::high_resolution_clock::now();
@@ -296,11 +327,33 @@ void MatrixEffect::runPerf() {
         std::chrono::high_resolution_clock::now() - start).count();
     double fps = static_cast<double>(frames) / elapsedSec;
 
-    // Write result to file
-    std::ofstream out("perf_results.txt");
-    out << "Frames: " << frames << "\n";
-    out << "Elapsed: " << elapsedSec << "s\n";
-    out << "FPS: " << fps << "\n";
+    // Write result to dated log file (append)
+    auto now = std::chrono::system_clock::now();
+    auto timeT = std::chrono::system_clock::to_time_t(now);
+    std::tm tm{};
+#ifdef _WIN32
+    localtime_s(&tm, &timeT);
+#else
+    localtime_r(&timeT, &tm);
+#endif
+
+    std::ostringstream oss;
+    oss << "=== Perf Run: "
+        << std::put_time(&tm, "%Y-%m-%d %H:%M:%S")
+        << " ===\n"
+        << "Resolution: " << c << "x" << r << "\n"
+        << "Frames: " << frames << "\n"
+        << "Elapsed: " << std::fixed << std::setprecision(3) << elapsedSec << "s\n"
+        << "FPS: " << std::fixed << std::setprecision(1) << fps << "\n"
+        << "Avg per frame:\n"
+        << "  Poll:   " << std::fixed << std::setprecision(2) << (totalPollMs / frames) << " ms\n"
+        << "  Update: " << std::fixed << std::setprecision(2) << (totalUpdateMs / frames) << " ms\n"
+        << "  Render: " << std::fixed << std::setprecision(2) << (totalRenderMs / frames) << " ms\n"
+        << "  Total:  " << std::fixed << std::setprecision(2) << ((totalPollMs + totalUpdateMs + totalRenderMs) / frames) << " ms\n"
+        << "\n";
+
+    std::ofstream out("perf_log.txt", std::ios::app);
+    out << oss.str();
     out.close();
 
     term_.showCursor();

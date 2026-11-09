@@ -22,6 +22,8 @@ public:
     virtual void clear() = 0;
     virtual void moveCursor(int row, int col) = 0;
     virtual void writeChar(char c, Colour colour) = 0;
+    virtual void writeCharRaw(char c) = 0;
+    virtual void setColour(Colour c) = 0;
     virtual void writeString(const std::string& s, Colour colour) = 0;
     virtual KeyResult pollKey() = 0;
     virtual void hideCursor() = 0;
