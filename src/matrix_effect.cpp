@@ -27,7 +27,7 @@ static constexpr Colour kYellow      {200, 200, 0  };
 static constexpr Colour kMagenta     {200, 0,   200};
 static constexpr Colour kRed         {200, 0,   0  };
 static constexpr Colour kBlue        {0,   0,   200};
-static constexpr Colour kKnockFlash  {255, 255, 0  };
+static constexpr Colour kKnockFlash  {0,   40,  0  };
 static constexpr Colour kBlack       {0,   0,   0  };
 
 // Shade multipliers: how bright the base colour is at full intensity
@@ -52,13 +52,13 @@ void MatrixEffect::showIntro() {
         term_.moveCursor(row, 0);
         for (char ch : text) {
             term_.writeChar(ch, kGreen);
+            term_.flush();
             int delay = 45 + static_cast<int>(rng_() % 35);
             // Extra hesitation at punctuation and spaces
             if (ch == ' ' || ch == '.' || ch == ',' || ch == '-')
                 delay += 80 + static_cast<int>(rng_() % 180);
             std::this_thread::sleep_for(std::chrono::milliseconds(delay));
         }
-        term_.flush();
     };
 
     // Line 1 – top of screen (row 0)
@@ -86,12 +86,12 @@ void MatrixEffect::showIntro() {
         std::this_thread::sleep_for(std::chrono::milliseconds(280));
     }
 
-    // Two "knock" pulses: flash the entire screen bright yellow, then back to black.
+    // Two "knock" pulses: flash the entire screen a subtle dark green, then back to black.
     // Setting the background colour then clearing repaints the whole screen with it.
     term_.hideCursor();
     term_.flush();
     for (int i = 0; i < 2; ++i) {
-        // Pulse on: set bg to yellow, clear fills screen yellow
+        // Pulse on: set bg to subtle green, clear fills screen
         term_.setBackgroundColor(kKnockFlash);
         term_.clear();
         term_.flush();
