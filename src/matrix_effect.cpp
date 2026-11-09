@@ -64,8 +64,8 @@ static constexpr double kGreenProbAmp   = (kGreenProbMax - kGreenProbMin) / 2.0;
 static constexpr double kGreenCycleSec  = 3.0;
 static constexpr double kPi             = 3.14159265358979323846;
 
-// ─── Block cursor (U+2588 FULL BLOCK) ──────────────────────────────────────
-static const char kBlockCursor[] = "\xE2\x96\x88";
+// ─── Block cursor (ASCII-safe solid block) ─────────────────────────────────
+static constexpr char kBlockCursor = '#';
 
 MatrixEffect::MatrixEffect(ITerminal& term, const Config& cfg)
     : term_(term), cfg_(cfg), rng_(std::random_device{}())
@@ -96,7 +96,7 @@ void MatrixEffect::showIntro() {
                 std::chrono::steady_clock::now() - lineStart).count();
             bool flashOn = ((elapsedMs / 500) % 2) == 0;
             if (flashOn) {
-                term_.writeString(kBlockCursor, kGreen);
+                term_.writeChar(kBlockCursor, kGreen);
             } else {
                 term_.writeCharRaw(' ');
             }
@@ -132,7 +132,7 @@ void MatrixEffect::showIntro() {
     // Hesitate: flash the block cursor in place for 2.5s (5 × 0.5s)
     for (int i = 0; i < 5; ++i) {
         term_.moveCursor(8, 17);
-        term_.writeString(kBlockCursor, kGreen);
+        term_.writeChar(kBlockCursor, kGreen);
         term_.flush();
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
         term_.moveCursor(8, 17);
