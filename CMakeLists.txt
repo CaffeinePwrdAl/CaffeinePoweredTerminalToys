@@ -9,7 +9,3 @@ add_executable(matrix_rain
     src/windows_terminal.cpp
     src/matrix_effect.cpp
 )
-
-if(WIN32)
-    target_link_libraries(matrix_rain WIN32)
-endif()
