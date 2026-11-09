@@ -104,21 +104,45 @@ void MatrixEffect::render() {
 
     for (int row = 0; row < r; ++row) {
         term_.moveCursor(row, 0);
+
+        // Batch the row into colour segments to minimise API calls.
+        // Each row has at most 3 colour runs: White (head), BrightGreen (age 1), spawn colour.
+        std::string buf;
+        Colour curColour = Colour::Green;
+
+        auto flush = [&]() {
+            if (!buf.empty()) {
+                term_.writeString(buf, curColour);
+                buf.clear();
+            }
+        };
+
         for (int col = 0; col < c; ++col) {
             const auto& cell = grid_[row][col];
+            char ch;
+            Colour cellColour;
+
             if (cell.age < 0) {
-                term_.writeChar(' ', Colour::Green);
+                ch = ' ';
+                cellColour = Colour::Green;
+            } else if (cell.age == 0) {
+                ch = cell.c;
+                cellColour = Colour::White;
+            } else if (cell.age == 1) {
+                ch = cell.c;
+                cellColour = Colour::BrightGreen;
             } else {
-                Colour col;
-                if (cell.age == 0)
-                    col = Colour::White;       // bright head
-                else if (cell.age == 1)
-                    col = Colour::BrightGreen;
-                else
-                    col = cell.colour;         // the colour it was spawned with
-                term_.writeChar(cell.c, col);
+                ch = cell.c;
+                cellColour = cell.colour;
             }
+
+            if (cellColour != curColour) {
+                flush();
+                curColour = cellColour;
+            }
+            buf += ch;
         }
+        flush();
     }
 }
 
