@@ -24,7 +24,7 @@ static constexpr Colour kYellow      {200, 200, 0  };
 static constexpr Colour kMagenta     {200, 0,   200};
 static constexpr Colour kRed         {200, 0,   0  };
 static constexpr Colour kBlue        {0,   0,   200};
-static constexpr Colour kKnockGrey   {40,  40,  40 };
+static constexpr Colour kKnockGrey   {90,  90,  90 };
 static constexpr Colour kBlack       {0,   0,   0  };
 
 // Shade multipliers: how bright the base colour is at full intensity
@@ -55,20 +55,20 @@ void MatrixEffect::showIntro() {
         }
     };
 
-    // Line 1
-    typeLine("The Matrix has you...", r / 3);
+    // Line 1 – top of screen
+    typeLine("The Matrix has you...", 0);
 
     // Pause between lines
     std::this_thread::sleep_for(std::chrono::milliseconds(700));
 
     // Line 2 (two rows below)
-    typeLine("Follow the white rabbit...", r / 3 + 2);
+    typeLine("Follow the white rabbit...", 2);
 
     // Pause between lines
     std::this_thread::sleep_for(std::chrono::milliseconds(700));
 
     // Line 3 (two rows below)
-    typeLine("Knock knock, Neo.", r / 3 + 4);
+    typeLine("Knock knock, Neo.", 4);
 
     // Hesitate: just the blinking cursor for a moment
     for (int i = 0; i < 5; ++i) {
