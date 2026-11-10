@@ -206,6 +206,9 @@ void MatrixEffect::initStreams() {
     std::uniform_real_distribution<float> speedDist(cfg_.speedMin, cfg_.speedMax);
     std::uniform_int_distribution<int> offsetDist(1, cfg_.initialOffsetMax);
 
+    // Safe mode: fixed trail length (midpoint of range)
+    int safeTrailLen = (cfg_.trailLenMin + cfg_.trailLenMax) / 2;
+
     // Sisters mode: assign colour based on column position (portrait pride flag)
     int triangleStart = c / 3;
     int triangleEnd   = (2 * c) / 3;
@@ -223,10 +226,11 @@ void MatrixEffect::initStreams() {
     for (int i = 0; i < c; ++i) {
         streams_[i].headRow    = -offsetDist(rng_);
         streams_[i].speed      = speedDist(rng_);
-        streams_[i].trailLen   = trailDist(rng_);
+        streams_[i].trailLen   = cfg_.safeMode ? safeTrailLen : trailDist(rng_);
         streams_[i].ch         = randomChar();
         streams_[i].shade      = static_cast<int>(rng_() % 5);
         streams_[i].active     = true;
+        streams_[i].charIdx    = 0;
 
         if (cfg_.sistersMode) {
             // Determine the column's "true" pride flag colour
@@ -284,6 +288,7 @@ void MatrixEffect::resetStreams() {
         streams_[i].headRow = -offsetDist(rng_);
         streams_[i].shade    = static_cast<int>(rng_() % 5);
         streams_[i].active   = true;
+        streams_[i].charIdx  = 0;
 
         // Sisters mode: re-apply green probability using current sine wave
         if (cfg_.sistersMode) {
@@ -320,6 +325,7 @@ void MatrixEffect::resetStreams() {
 
 void MatrixEffect::updateStreams() {
     const int r = term_.rows();
+    const int maxRow = cfg_.safeMode ? (r - 2) : (r - 1);
 
     for (int col = 0; col < static_cast<int>(streams_.size()); ++col) {
         auto& s = streams_[col];
@@ -338,6 +344,7 @@ void MatrixEffect::updateStreams() {
                 s.active     = true;
                 s.headRow    = -s.trailLen;
                 s.shade      = static_cast<int>(rng_() % 5);
+                s.charIdx    = 0;
 
                 // Sisters mode: re-assign colour using current sine-wave green probability
                 if (cfg_.sistersMode) {
@@ -358,14 +365,21 @@ void MatrixEffect::updateStreams() {
             float frac = std::fmod(s.speed, 1.0);
             if (frac >= 1.0 || (rng_() % 1000) < static_cast<int>(frac * 1000)) {
                 s.headRow++;
-                if (s.headRow >= r) {
+                if (s.headRow > maxRow) {
                     // Stream has run out: let the trail fade, then re-enter
                     s.active = false;
                 }
 
-                if (s.active && s.headRow >= 0 && s.headRow < r) {
+                if (s.active && s.headRow >= 0 && s.headRow <= maxRow) {
                     grid_[s.headRow][col] = {L' ', -1, kBackground};
-                    grid_[s.headRow][col].c      = randomChar();
+                    if (cfg_.safeMode) {
+                        // Use characters in order from kChars
+                        int charSize = static_cast<int>(sizeof(kChars) / sizeof(wchar_t) - 2);
+                        grid_[s.headRow][col].c = kChars[s.charIdx % charSize];
+                        s.charIdx++;
+                    } else {
+                        grid_[s.headRow][col].c = randomChar();
+                    }
                     grid_[s.headRow][col].age    = 0;
                     grid_[s.headRow][col].colour = s.baseColour;
                 }
@@ -399,6 +413,10 @@ void MatrixEffect::render() {
     colourSet_ = false;
 
     for (int row = 0; row < r; ++row) {
+        // Safe mode: skip the bottom row entirely
+        if (cfg_.safeMode && row == r - 1)
+            continue;
+
         for (int col = 0; col < c; ++col) {
             const auto& cell = grid_[row][col];
 

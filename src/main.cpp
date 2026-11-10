@@ -8,6 +8,7 @@ int main(int argc, char* argv[]) {
     bool sistersMode = false;
     bool skipIntro = false;
     bool slowMo = false;
+    bool safeMode = false;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--perf")
@@ -18,6 +19,8 @@ int main(int argc, char* argv[]) {
             skipIntro = true;
         else if (arg == "--slow")
             slowMo = true;
+        else if (arg == "--safe")
+            safeMode = true;
     }
 
     WindowsTerminal term;
@@ -27,7 +30,8 @@ int main(int argc, char* argv[]) {
     cfg.sistersMode = sistersMode;
     cfg.skipIntro = skipIntro;
     cfg.slowMo = slowMo;
-    
+    cfg.safeMode = safeMode;
+
     MatrixEffect effect(term, cfg);
     if (perfMode)
         effect.runPerf();

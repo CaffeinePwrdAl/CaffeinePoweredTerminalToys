@@ -16,6 +16,7 @@ public:
         bool   sistersMode      = false;
         bool   skipIntro        = false;
         bool   slowMo           = false;
+        bool   safeMode         = false;
     };
 
     explicit MatrixEffect(ITerminal& term, const Config& cfg = {});
@@ -37,6 +38,7 @@ private:
         Colour baseColour{};
         int    shade      = 2;   // 0=dim … 4=bright
         bool   active     = true;
+        int    charIdx    = 0;   // ordered character index (safe mode)
     };
 
     struct PrevCell {
