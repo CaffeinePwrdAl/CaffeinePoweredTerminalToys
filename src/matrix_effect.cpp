@@ -391,6 +391,13 @@ void MatrixEffect::render() {
     const int r = term_.rows();
     const int c = term_.cols();
 
+    // Reset colour tracking at the start of each frame so the first cell
+    // written always emits its escape sequence. This prevents stale
+    // lastColour_ from causing a missed escape when many leading cells
+    // are unchanged (all continue), which manifests as flickering on
+    // adjacent columns with the same brightness step but different colours.
+    colourSet_ = false;
+
     for (int row = 0; row < r; ++row) {
         for (int col = 0; col < c; ++col) {
             const auto& cell = grid_[row][col];
