@@ -14,6 +14,7 @@ public:
         double speedMax         = 3.0;
         int    initialOffsetMax = 20;
         bool   sistersMode      = false;
+        bool   skipIntro        = false;
     };
 
     explicit MatrixEffect(ITerminal& term, const Config& cfg = {});

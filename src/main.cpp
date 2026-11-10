@@ -6,12 +6,15 @@
 int main(int argc, char* argv[]) {
     bool perfMode = false;
     bool sistersMode = false;
+    bool skipIntro = false;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--perf")
             perfMode = true;
         else if (arg == "--sisters")
             sistersMode = true;
+        else if (arg == "--skip-intro")
+            skipIntro = true;
     }
 
     WindowsTerminal term;
@@ -19,6 +22,7 @@ int main(int argc, char* argv[]) {
 
     MatrixEffect::Config cfg;
     cfg.sistersMode = sistersMode;
+    cfg.skipIntro = skipIntro;
     MatrixEffect effect(term, cfg);
     if (perfMode)
         effect.runPerf();

@@ -453,7 +453,8 @@ void MatrixEffect::render() {
 }
 
 void MatrixEffect::run() {
-    showIntro();
+    if (cfg_.skipIntro == false)
+        showIntro();
 
     const int r = term_.rows();
     const int c = term_.cols();
