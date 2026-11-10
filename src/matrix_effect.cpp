@@ -453,6 +453,11 @@ void MatrixEffect::render() {
 }
 
 void MatrixEffect::run() {
+    term_.clear();
+    term_.flush();
+    term_.hideCursor();
+    term_.flush();
+
     if (cfg_.skipIntro == false)
         showIntro();
 
@@ -465,7 +470,7 @@ void MatrixEffect::run() {
     term_.flush();
 
     auto frameStart = std::chrono::high_resolution_clock::now();
-    constexpr auto kFrameDuration = std::chrono::milliseconds(132);
+    constexpr auto kFrameDuration = std::chrono::milliseconds(32);
 
     while (true) {
         KeyResult kr = term_.pollKey();
@@ -491,6 +496,10 @@ void MatrixEffect::run() {
         auto elapsed = now - frameStart;
         if (elapsed < kFrameDuration)
             std::this_thread::sleep_for(kFrameDuration - elapsed);
+            if (cfg_.slowMo)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            }
         frameStart = now;
     }
 }

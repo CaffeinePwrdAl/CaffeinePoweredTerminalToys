@@ -15,6 +15,7 @@ public:
         int    initialOffsetMax = 20;
         bool   sistersMode      = false;
         bool   skipIntro        = false;
+        bool   slowMo           = false;
     };
 
     explicit MatrixEffect(ITerminal& term, const Config& cfg = {});
