@@ -78,78 +78,104 @@ void MatrixEffect::showIntro() {
     term_.hideCursor();
     term_.flush();
 
-    const int r = term_.rows();
-    const int c = term_.cols();
-
-    // Type a line character-by-character with natural hesitation (green, like the film)
-    // Uses a block-drawing character as a flashing "cursor" just after the last char.
-    // After writing the block/space, we reposition back so the next char overwrites it.
-    auto typeLine = [&](const std::wstring& text, int row) {
-        auto lineStart = std::chrono::steady_clock::now();
-        term_.moveCursor(row, 0);
-        for (size_t i = 0; i < text.size(); ++i) {
-            wchar_t ch = text[i];
-            term_.writeChar(ch, kGreen);
-
-            // Flashing block cursor just after last character
-            int elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::steady_clock::now() - lineStart).count();
-            bool flashOn = ((elapsedMs / 500) % 2) == 0;
-            if (flashOn) {
-                term_.writeChar(kBlockCursor, kGreen);
-            } else {
-                term_.writeCharRaw(L' ');
-            }
-
-            term_.moveCursor(row, static_cast<int>(i) + 1);
-
-            term_.flush();
-
-            int delay = 45 + static_cast<int>(rng_() % 35);
-            // Extra hesitation at punctuation and spaces
-            if (ch == L' ' || ch == L'.' || ch == L',' || ch == L'-')
-                delay += 80 + static_cast<int>(rng_() % 180);
-            std::this_thread::sleep_for(std::chrono::milliseconds(delay));
-        }
+    struct IntroLine {
+        std::wstring text;
+        int row;
+        int dwellMs;
     };
 
-    // Line 1 – top of screen (row 0)
-    typeLine(L"The Matrix has you...", 0);
+    static const IntroLine lines[] = {
+        {L"The Matrix has you...", 0, 700},
+        {L"", 1, 0},
+        {L"", 2, 0},
+        {L"", 3, 0},
+        {L"Follow the white rabbit...", 4, 700},
+        {L"", 5, 0},
+        {L"", 6, 0},
+        {L"", 7, 0},
+        {L"Knock knock, Neo.", 8, 2500},
+    };
 
-    // Pause between lines
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    constexpr int kTickMs = 20;
+    constexpr int kFlashTicks = 13;  // ~260ms half-cycle
 
-    // Line 2 – three blank rows below (row 4)
-    typeLine(L"Follow the white rabbit...", 4);
+    const int numLines = static_cast<int>(sizeof(lines) / sizeof(lines[0]));
 
-    // Pause between lines
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    int lineIdx = 0;
+    int charIdx = 0;
+    int remainingMs = 0;
+    int flashTimer = 0;
+    bool cursorOn = false;
 
-    // Line 3 – three blank rows below (row 8)
-    typeLine(L"Knock knock, Neo.", 8);
+    // Position at start of first line
+    term_.moveCursor(lines[0].row, 0);
+    term_.flush();
 
-    // Hesitate: flash the block cursor in place for 2.5s (5 × 0.5s)
-    for (int i = 0; i < 5; ++i) {
-        term_.moveCursor(8, 17);
-        term_.writeChar(kBlockCursor, kGreen);
-        term_.flush();
-        std::this_thread::sleep_for(std::chrono::milliseconds(250));
-        term_.moveCursor(8, 17);
-        term_.writeCharRaw(L' ');
-        term_.flush();
-        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    while (lineIdx < numLines) {
+        const auto& line = lines[lineIdx];
+        int textLen = static_cast<int>(line.text.size());
+
+        // Handle action when timer expires
+        if (remainingMs <= 0) {
+            if (charIdx >= textLen) {
+                // End of line reached: blank cursor position, advance to next line
+                if (textLen > 0) {
+                    term_.moveCursor(line.row, charIdx);
+                    term_.writeCharRaw(L' ');
+                }
+
+                lineIdx++;
+                charIdx = 0;
+
+                if (lineIdx < numLines) {
+                    remainingMs = lines[lineIdx].dwellMs;
+                    term_.moveCursor(lines[lineIdx].row, 0);
+                }
+                term_.flush();
+            } else {
+                // Output next character
+                wchar_t ch = line.text[charIdx];
+                term_.writeChar(ch, kGreen);
+                charIdx++;
+                term_.moveCursor(line.row, charIdx);
+
+                // Pick next character delay
+                int delay = 45 + static_cast<int>(rng_() % 35);
+                if (ch == L' ' || ch == L'.' || ch == L',' || ch == L'-')
+                    delay += 80 + static_cast<int>(rng_() % 180);
+                remainingMs = delay;
+
+                term_.flush();
+            }
+        }
+
+        // Flash cursor at current position (only for non-empty lines)
+        if (textLen > 0 && charIdx <= textLen) {
+            flashTimer++;
+            if (flashTimer >= kFlashTicks) {
+                flashTimer = 0;
+                cursorOn = !cursorOn;
+                term_.moveCursor(line.row, charIdx);
+                if (cursorOn) {
+                    term_.writeChar(kBlockCursor, kGreen);
+                } else {
+                    term_.writeCharRaw(L' ');
+                }
+                term_.flush();
+            }
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(kTickMs));
+        remainingMs -= kTickMs;
     }
 
     // Two "knock" pulses: flash the entire screen a subtle dark green, then back to black.
-    // Setting the background colour then clearing repaints the whole screen with it.
     for (int i = 0; i < 2; ++i) {
-        // Pulse on: set bg to subtle green, clear fills screen
         term_.setBackgroundColor(kKnockFlash);
         term_.clear();
         term_.flush();
         std::this_thread::sleep_for(std::chrono::milliseconds(60));
 
-        // Pulse off: set bg to black, clear fills screen black
         term_.setBackgroundColor(kBlack);
         term_.clear();
         term_.flush();
