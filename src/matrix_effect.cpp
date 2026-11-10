@@ -373,10 +373,9 @@ void MatrixEffect::updateStreams() {
                 if (s.active && s.headRow >= 0 && s.headRow <= maxRow) {
                     grid_[s.headRow][col] = {L' ', -1, kBackground};
                     if (cfg_.safeMode) {
-                        // Use characters in order from kChars
-                        int charSize = static_cast<int>(sizeof(kChars) / sizeof(wchar_t) - 2);
-                        grid_[s.headRow][col].c = kChars[s.charIdx % charSize];
-                        s.charIdx++;
+                        // Character is computed from age at render time;
+                        // store a placeholder here.
+                        grid_[s.headRow][col].c = L'0';
                     } else {
                         grid_[s.headRow][col].c = randomChar();
                     }
@@ -427,7 +426,15 @@ void MatrixEffect::render() {
                 ch = L' ';
                 cellColour = kBackground;
             } else {
-                ch = cell.c;
+                // Safe mode: derive character from age so the trail always
+                // reads 0,1,2,…,9,A,B from bottom (age 0) to top.
+                if (cfg_.safeMode) {
+                    int charSize = static_cast<int>(sizeof(kChars) / sizeof(wchar_t) - 2);
+                    ch = kChars[cell.age % charSize];
+                } else {
+                    ch = cell.c;
+                }
+
                 const auto& s = streams_[col];
                 float scale = kShadeScale[s.shade];
 

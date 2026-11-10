@@ -105,6 +105,7 @@ void WindowsTerminal::flush() {
     if (buf_.empty())
         return;
     DWORD written = 0;
-    WriteConsoleW(hConsole_, buf_.data(), static_cast<DWORD>(buf_.size()), &written, nullptr);
+    uint32_t numChars = static_cast<DWORD>(buf_.size());
+    WriteConsoleW(hConsole_, buf_.data(), numChars, &written, nullptr);
     buf_.clear();
 }
