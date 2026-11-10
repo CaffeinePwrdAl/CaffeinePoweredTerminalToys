@@ -133,11 +133,11 @@ void MatrixEffect::showIntro() {
                 }
                 term_.flush();
             } else {
-                // Output next character
+                // Output next character – always position cursor explicitly
+                term_.moveCursor(line.row, charIdx);
                 wchar_t ch = line.text[charIdx];
                 term_.writeChar(ch, kGreen);
                 charIdx++;
-                term_.moveCursor(line.row, charIdx);
 
                 // Pick next character delay
                 int delay = 45 + static_cast<int>(rng_() % 35);
