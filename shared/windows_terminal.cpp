@@ -7,6 +7,7 @@ void WindowsTerminal::init() {
     CONSOLE_SCREEN_BUFFER_INFO info{};
     GetConsoleScreenBufferInfo(hConsole_, &info);
     size_ = info.dwSize;
+    size_.Y -= 1;
 
     // Enable ANSI escape sequence processing (true colour)
     DWORD mode = 0;
