@@ -1,4 +1,4 @@
-# CaffinePoweredTerminalToys
+# CaffeinePoweredTerminalToys
 
 Terminal visual effects/toys, rendered with wide characters and true-colour ANSI escape sequences.
 
